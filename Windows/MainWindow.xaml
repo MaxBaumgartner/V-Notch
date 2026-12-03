@@ -1294,6 +1294,10 @@
                                        Panel.ZIndex="-1"
                                        Opacity="{Binding Opacity, ElementName=RobloxContent}"
                                        Visibility="{Binding Visibility, ElementName=RobloxContent}"/>
+                    <ctrl:MoodBackdrop x:Name="PeripheralsBackdrop"
+                                       Panel.ZIndex="-1"
+                                       Opacity="{Binding Opacity, ElementName=PeripheralsContent}"
+                                       Visibility="{Binding Visibility, ElementName=PeripheralsContent}"/>
                     <ctrl:MoodBackdrop x:Name="ClaudeBackdrop"
                                        Panel.ZIndex="-1"
                                        Background="#030303"
@@ -1582,6 +1586,34 @@
                                 <Viewbox Width="15" Height="15" Stretch="Uniform"
                                          HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Path Data="{x:Static ctrl:RobloxGlyph.Data}"
+                                          Fill="{x:Static svc:UiPalette.PrimaryBrush}"/>
+                                </Viewbox>
+                            </ctrl:ActionBorder>
+                            <ctrl:ActionBorder x:Name="PeripheralsIconButton" AutomationProperties.Name="Mouse and keyboard"
+                                    Tag="Peripherals"
+                                    Width="22" Height="22"
+                                    Background="Transparent"
+                                    Cursor="Hand"
+                                    Margin="0,0,4,0"
+                                    Opacity="0.45"
+                                    RenderTransformOrigin="0.5,0.5"
+                                    PreviewMouseLeftButtonDown="NavIcon_PreviewMouseLeftButtonDown"
+                                    PreviewMouseMove="NavIcon_PreviewMouseMove"
+                                    PreviewMouseLeftButtonUp="NavIcon_PreviewMouseLeftButtonUp"
+                                    LostMouseCapture="NavIcon_LostMouseCapture"
+                                    Click="PeripheralsIconButton_Click">
+                                <Border.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                        <TranslateTransform X="0" Y="0"/>
+                                    </TransformGroup>
+                                </Border.RenderTransform>
+                                <Border.Effect>
+                                    <DropShadowEffect Color="Black" BlurRadius="8" ShadowDepth="0" Opacity="0.9"/>
+                                </Border.Effect>
+                                <Viewbox Width="15" Height="15" Stretch="Uniform"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path Data="{x:Static ctrl:PeripheralsGlyph.Data}"
                                           Fill="{x:Static svc:UiPalette.PrimaryBrush}"/>
                                 </Viewbox>
                             </ctrl:ActionBorder>
@@ -3746,6 +3778,17 @@
                           MouseLeftButtonDown="SecondaryContent_Click"
                           RenderOptions.ClearTypeHint="Enabled">
                         <ctrl:ControlCenterView x:Name="RobloxCenter" Page="Roblox"/>
+                    </Grid>
+
+                    <Grid x:Name="PeripheralsContent"
+                          Opacity="0"
+                          Visibility="Collapsed"
+                          Margin="16,30,16,0"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Top"
+                          MouseLeftButtonDown="SecondaryContent_Click"
+                          RenderOptions.ClearTypeHint="Enabled">
+                        <ctrl:ControlCenterView x:Name="PeripheralsCenter" Page="Peripherals"/>
                     </Grid>
 
 

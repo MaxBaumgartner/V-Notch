@@ -343,6 +343,7 @@ public partial class MainWindow
         if (_navDragItem != PiIconButton) AnimateNavIconOpacity(PiIconButton, 0.45, animate: false);
         if (_navDragItem != SchoolIconButton) AnimateNavIconOpacity(SchoolIconButton, 0.45, animate: false);
         if (_navDragItem != RobloxIconButton) AnimateNavIconOpacity(RobloxIconButton, 0.45, animate: false);
+        if (_navDragItem != PeripheralsIconButton) AnimateNavIconOpacity(PeripheralsIconButton, 0.45, animate: false);
     }
 
     #endregion

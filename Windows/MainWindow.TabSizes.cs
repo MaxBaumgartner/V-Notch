@@ -16,6 +16,7 @@ public partial class MainWindow
 {
     private const double HomeViewWidth = 600;
     private const double RobloxViewWidth = 584;
+    private const double PeripheralsViewWidth = 584;
     private const double SchoolViewWidth = 600;
     private const double CenterViewMinHeight = 82;
     // As tall as the Claude tab may grow, so an open drawer fits instead of scrolling.
@@ -24,6 +25,7 @@ public partial class MainWindow
     private double _homeViewHeight = CenterViewMaxHeight;
     private double _schoolViewHeight = CenterViewMaxHeight;
     private double _robloxViewHeight = CenterViewMaxHeight;
+    private double _peripheralsViewHeight = CenterViewMaxHeight;
     private int _centerNotchHeightGeneration;
 
     /// <summary>The notch height that fits a control-center page laid out <paramref name="width"/> wide.</summary>
@@ -66,6 +68,18 @@ public partial class MainWindow
             () => _transitionCoordinator.TargetView == VNotch.Models.NotchView.Roblox);
     }
 
+    private double MeasurePeripheralsViewHeight() =>
+        _peripheralsViewHeight = FitHeight(PeripheralsCenter, PeripheralsContent, PeripheralsViewWidth, CenterViewMinHeight, CenterViewMaxHeight);
+
+    private void OnPeripheralsContentHeightChanged() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, SettlePeripheralsNotchToFit);
+
+    private void SettlePeripheralsNotchToFit()
+    {
+        if (_transitionCoordinator.TargetView != VNotch.Models.NotchView.Peripherals || _cleanedUp) return;
+        SettleNotchToContent(PeripheralsContent, MeasurePeripheralsViewHeight(),
+            () => _transitionCoordinator.TargetView == VNotch.Models.NotchView.Peripherals);
+    }
+
     private void SettleHomeNotchToFit()
     {
         if (_transitionCoordinator.TargetView != VNotch.Models.NotchView.Pi || _cleanedUp) return;
@@ -91,6 +105,7 @@ public partial class MainWindow
         if (attached && Math.Abs(_shellOpenHeight - target) < 0.5) return;
         var center = ReferenceEquals(content, PiContent) ? PiCenter : ReferenceEquals(content, SchoolContent) ? SchoolCenter :
             ReferenceEquals(content, RobloxContent) ? RobloxCenter :
+            ReferenceEquals(content, PeripheralsContent) ? PeripheralsCenter :
             ReferenceEquals(content, TimerContent) ? ControlCenter : ClaudeCenter;
         if (center.IsLayoutFollowing && !attached)
         {

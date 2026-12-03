@@ -239,6 +239,36 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~
 
+### HarukaYamamoto0/attack-shark-x11-driver - MIT
+
+Copyright (c) 2026 HarukaYamamoto0. The Attack Shark X11's report layouts, checksums, the read grant, the button slot order and the PAW3311 DPI table in Services/Peripherals/X11Protocol.cs follow this project's protocol notes and tables; V-Notch's C# implementation is its own. License reference commit: 247eda6153bd517e953f7505a133d43f923fe32f.
+
+Complete upstream license: <https://raw.githubusercontent.com/HarukaYamamoto0/attack-shark-x11-driver/247eda6153bd517e953f7505a133d43f923fe32f/LICENSE>
+
+~~~text
+MIT License
+
+Copyright (c) 2026 HarukaYamamoto0
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~
+
 ### OverShifted/LiquidGlass - MIT
 
 Copyright (c) 2026 Sepehr Kalanaki (OverShifted). The adapted refraction formulas and noise in Shaders/LiquidGlassRefraction.hlsl, and its compiled .ps output, are based on this project. V-Notch contains a modified HLSL adaptation for its WPF rendering pipeline. License reference commit: 3797fa541c1f026c521a75885ee271f03bdf9f0f; the original adaptation commit is not recorded.

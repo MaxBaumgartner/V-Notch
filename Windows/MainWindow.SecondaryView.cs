@@ -60,7 +60,7 @@ public partial class MainWindow
     private void HomeIconButton_Click(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        if ((_isCameraView || _isAiUsageView || _isClaudeView || _isPiView || _isSchoolView || _isRobloxView) && !_isAnimating) { SwitchToPrimaryView(); return; }
+        if ((_isCameraView || _isAiUsageView || _isClaudeView || _isPiView || _isSchoolView || _isRobloxView || _isPeripheralsView) && !_isAnimating) { SwitchToPrimaryView(); return; }
         if (_isAudioView && !_isAnimating)
         {
             SwitchFromAudioToPrimaryView();
@@ -154,6 +154,7 @@ public partial class MainWindow
         else if (_isPiView) fallbackView = NotchView.Pi;
         else if (_isSchoolView) fallbackView = NotchView.School;
         else if (_isRobloxView) fallbackView = NotchView.Roblox;
+        else if (_isPeripheralsView) fallbackView = NotchView.Peripherals;
         else if (_isAudioView) fallbackView = NotchView.AudioMixer;
         else if (_isTimerView) fallbackView = NotchView.Timer;
         else if (_isSecondaryView) fallbackView = NotchView.Secondary;
@@ -169,6 +170,7 @@ public partial class MainWindow
         if (_navDragItem != PiIconButton) AnimateNavIconOpacity(PiIconButton, target == NotchView.Pi ? 1 : 0.45, animate);
         if (_navDragItem != SchoolIconButton) AnimateNavIconOpacity(SchoolIconButton, target == NotchView.School ? 1 : 0.45, animate);
         if (_navDragItem != RobloxIconButton) AnimateNavIconOpacity(RobloxIconButton, target == NotchView.Roblox ? 1 : 0.45, animate);
+        if (_navDragItem != PeripheralsIconButton) AnimateNavIconOpacity(PeripheralsIconButton, target == NotchView.Peripherals ? 1 : 0.45, animate);
         if (_navDragItem != AiUsageIconButton) AnimateNavIconOpacity(AiUsageIconButton, target == NotchView.AiUsage ? 1 : 0.45, animate);
 
         // Only update opacity on items not currently being dragged by the user

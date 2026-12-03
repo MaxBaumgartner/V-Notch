@@ -12,6 +12,7 @@ public enum NotchView
     Pi,
     School,
     Roblox,
+    Peripherals,
     AiUsage,
 }
 

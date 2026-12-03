@@ -351,7 +351,7 @@ public sealed partial class SettingsService : ISettingsService, IAsyncDisposable
             var (settings, migrated) = SettingsMigrator.Migrate(raw);
             _settingsLoadFailed = false;
             // This fork's own tabs join an older saved order once (see ForkTabs); upstream's versions stay its own.
-            bool normalized = NormalizeSettings(settings) | ForkTabs.AddRobloxOnce(settings);
+            bool normalized = NormalizeSettings(settings) | ForkTabs.AddAllOnce(settings);
             bool isForwardVersion = settings.SettingsVersion > SettingsMigrator.CurrentVersion;
             bool migrationSaved = true;
 

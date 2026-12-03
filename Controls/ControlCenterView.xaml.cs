@@ -27,7 +27,9 @@ public enum ControlCenterPage
     /// <summary>School, from the same dashboard: the next deadline, the others, tests and to-dos.</summary>
     School,
     /// <summary>Roblox, from the same dashboard: all of the creator's games added up.</summary>
-    Roblox
+    Roblox,
+    /// <summary>This fork's mouse and keyboard tab: the Attack Shark X11's settings and Windows' mouse settings.</summary>
+    Peripherals
 }
 
 /// <summary>
@@ -145,6 +147,9 @@ public partial class ControlCenterView : UserControl, IDisposable
             case ControlCenterPage.Roblox:
                 RefreshRoblox();
                 break;
+            case ControlCenterPage.Peripherals:
+                // The mouse is only asked while its tab is in sight.
+                break;
             case ControlCenterPage.Claude:
                 RefreshUsage(UsageViewMinAge);
                 RefreshCodexUsage();
@@ -221,6 +226,7 @@ public partial class ControlCenterView : UserControl, IDisposable
         if (_displayApi is IDisposable displayApi) displayApi.Dispose();
         _piTimer?.Stop();
         _robloxTimer?.Stop();
+        _mouseTimer?.Stop();
         _schoolCountdownTimer?.Stop();
         StopDrawerWheel();
         if (_drawerHeight != null) Motion.Stop(_drawerHeight, WeatherTween.ValueProperty);
@@ -294,6 +300,10 @@ public partial class ControlCenterView : UserControl, IDisposable
             {
                 OnRobloxVisibleChanged(true);
             }
+            else if (Page == ControlCenterPage.Peripherals)
+            {
+                OnPeripheralsVisibleChanged(true);
+            }
             else
             {
                 _refreshTimer.Start();
@@ -337,6 +347,7 @@ public partial class ControlCenterView : UserControl, IDisposable
             _focusedSessionId = null;
             if (Page is ControlCenterPage.Pi or ControlCenterPage.School) OnPiVisibleChanged(false);
             if (Page == ControlCenterPage.Roblox) OnRobloxVisibleChanged(false);
+            if (Page == ControlCenterPage.Peripherals) OnPeripheralsVisibleChanged(false);
         }
     }
 
@@ -351,6 +362,8 @@ public partial class ControlCenterView : UserControl, IDisposable
         BuildLegionPage();
         _robloxDrawerKey = "";
         BuildRoblox();
+        _mouseDrawerKey = _mouseStagesKey = "";
+        BuildMouse();
     });
 
     private void OnClaudeChanged() => Dispatcher.BeginInvoke(DispatcherPriority.Background, BuildClaudeSection);
@@ -400,6 +413,11 @@ public partial class ControlCenterView : UserControl, IDisposable
         if (Page == ControlCenterPage.Roblox)
         {
             RefreshRoblox();
+            return;
+        }
+        if (Page == ControlCenterPage.Peripherals)
+        {
+            RefreshMouse();
             return;
         }
         if (_refreshing)
@@ -2592,7 +2610,7 @@ public partial class ControlCenterView : UserControl, IDisposable
             // The account face stays still when the tab opens.
             return;
         }
-        if (Page is ControlCenterPage.Pi or ControlCenterPage.School or ControlCenterPage.Roblox or ControlCenterPage.System) return;
+        if (Page is ControlCenterPage.Pi or ControlCenterPage.School or ControlCenterPage.Roblox or ControlCenterPage.Peripherals or ControlCenterPage.System) return;
         if (AnimationConfig.ReduceMotion) return;
         int index = 0;
         foreach (UIElement child in ControlRoot.Children)

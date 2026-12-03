@@ -88,7 +88,7 @@ public partial class MainWindow
     private SyncedTextSource _syncedTextSource = SyncedTextSource.None;
     private string? _subtitleRequestKey;
     private bool CanFetchSyncedText => _isExpanded && !_cleanedUp &&
-        !_isTimerView && !_isAudioView && !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView;
+        !_isTimerView && !_isAudioView && !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView && !_isPeripheralsView;
 
     private void PrefetchSpotifyLyrics(MediaInfo info)
     {
@@ -211,7 +211,7 @@ public partial class MainWindow
                          !_isAnimating &&
                          !_isTimerView &&
                          !_isAudioView &&
-                         !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView;
+                         !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView && !_isPeripheralsView;
 
         bool blurFallbackEnabled = _settings.EnableBlurEffects && !IsLiquidGlassEnabled;
 

@@ -425,8 +425,9 @@ public partial class MainWindow
             (_isPiView && item == PiIconButton) ||
             (_isSchoolView && item == SchoolIconButton) ||
             (_isRobloxView && item == RobloxIconButton) ||
+            (_isPeripheralsView && item == PeripheralsIconButton) ||
             (_isAiUsageView && item == AiUsageIconButton) ||
-            (!_isAudioView && !_isTimerView && !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView && item == HomeIconButton))
+            (!_isAudioView && !_isTimerView && !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView && !_isPeripheralsView && item == HomeIconButton))
         {
             targetOpacity = 1.0;
         }
@@ -598,7 +599,8 @@ public partial class MainWindow
             (_isClaudeView && !visibleTokens.Contains("Claude")) ||
             (_isPiView && !visibleTokens.Contains("Pi")) ||
             (_isSchoolView && !visibleTokens.Contains("School")) ||
-            (_isRobloxView && !visibleTokens.Contains("Roblox")))
+            (_isRobloxView && !visibleTokens.Contains("Roblox")) ||
+            (_isPeripheralsView && !visibleTokens.Contains("Peripherals")))
         {
             NavigateToNotchView(NotchView.Media);
         }

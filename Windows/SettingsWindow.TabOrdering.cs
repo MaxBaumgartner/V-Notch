@@ -163,7 +163,8 @@ public partial class SettingsWindow
             ["Claude"] = ("nav.claude", CreateFrozenGeometry(ClaudeGlyph.PathData)),
             ["Pi"] = ("nav.pi", CreateFrozenGeometry(PiGlyph.PathData)),
             ["School"] = ("nav.school", CreateFrozenGeometry(SchoolGlyph.PathData)),
-            ["Roblox"] = ("nav.roblox", CreateFrozenGeometry(RobloxGlyph.PathData))
+            ["Roblox"] = ("nav.roblox", CreateFrozenGeometry(RobloxGlyph.PathData)),
+            ["Peripherals"] = ("nav.peripherals", CreateFrozenGeometry(PeripheralsGlyph.PathData))
         };
 
     private static Geometry CreateFrozenGeometry(string pathData)
@@ -544,7 +545,7 @@ public partial class SettingsWindow
         }
 
         // The rows also show this fork's own tabs (ForkTabs): the drag counts them too, or its slots miss the rows.
-        var orderTokens = ResolveFullNavTabOrder(_settings.NavTabOrder, [.. SupportedNavTabKeys, ForkTabs.Roblox]);
+        var orderTokens = ResolveFullNavTabOrder(_settings.NavTabOrder, [.. SupportedNavTabKeys, .. ForkTabs.All]);
 
         if (_settingsNavInitialSlot < orderTokens.Count && _settingsNavTargetSlot < orderTokens.Count)
         {

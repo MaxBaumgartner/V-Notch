@@ -268,6 +268,7 @@ public partial class MainWindow : Window
             PiContent = PiContent,
             SchoolContent = SchoolContent,
             RobloxContent = RobloxContent,
+            PeripheralsContent = PeripheralsContent,
             AiUsageContent = AiUsageContent,
             IsSessionCurrent = sessionId => !_cleanedUp && sessionId == _transitionCoordinator.ActiveTransitionId
         });
@@ -843,6 +844,7 @@ public partial class MainWindow : Window
         _isPiView = snapshot.CurrentView == VNotch.Models.NotchView.Pi;
         _isSchoolView = snapshot.CurrentView == VNotch.Models.NotchView.School;
         _isRobloxView = snapshot.CurrentView == VNotch.Models.NotchView.Roblox;
+        _isPeripheralsView = snapshot.CurrentView == VNotch.Models.NotchView.Peripherals;
         _isAiUsageView = snapshot.CurrentView == VNotch.Models.NotchView.AiUsage;
         _isAudioView = snapshot.CurrentView == VNotch.Models.NotchView.AudioMixer;
         _isSecondaryView = snapshot.CurrentView == VNotch.Models.NotchView.Secondary;
@@ -911,8 +913,8 @@ public partial class MainWindow : Window
             FinalizePendingCameraPreviewTeardown();
         if (args.TargetView != VNotch.Models.NotchView.Compact && args.Reason != "CountdownCompletion" &&
             ((args.FromView != VNotch.Models.NotchView.Compact && args.FromView != args.TargetView) ||
-             args.TargetView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox ||
-             args.FromView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox))
+             args.TargetView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox or VNotch.Models.NotchView.Peripherals ||
+             args.FromView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox or VNotch.Models.NotchView.Peripherals))
         {
             ExpandNotch(args.TransitionId, targetView: args.TargetView, fromView: args.FromView);
             return;

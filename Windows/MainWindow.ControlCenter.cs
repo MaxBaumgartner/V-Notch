@@ -75,6 +75,7 @@ public partial class MainWindow
         // Asking Windows about notification access is a cross-apartment call that pumps messages: after startup.
         Dispatcher.BeginInvoke(DispatcherPriority.Background, InitializeAppNotifications);
         InitializePi();
+        InitializePeripherals();
         InitializeUpstreamWatch();
         InitializeWeather();
         InitializeMicMuted();
@@ -95,6 +96,7 @@ public partial class MainWindow
         DisposeScriptJobs();
         DisposeAppNotifications();
         DisposePi();
+        DisposePeripherals();
         DisposeUpstreamWatch();
         DisposeWeather();
         DisposeMicMuted();

@@ -16,7 +16,7 @@ public partial class MainWindow
 {
 
     #region Notch Expand/Collapse
-    private enum LastExpandedView { Primary, Secondary, Timer, Audio, Camera, AiUsage, Claude, Pi, School, Roblox }
+    private enum LastExpandedView { Primary, Secondary, Timer, Audio, Camera, AiUsage, Claude, Pi, School, Roblox, Peripherals }
     private LastExpandedView _lastExpandedViewBeforeCollapse = LastExpandedView.Primary;
 
     private const double ExpandedContentHorizontalInset = 16;
@@ -787,6 +787,7 @@ public partial class MainWindow
         _isPiView = effectiveTarget == VNotch.Models.NotchView.Pi;
         _isSchoolView = effectiveTarget == VNotch.Models.NotchView.School;
         _isRobloxView = effectiveTarget == VNotch.Models.NotchView.Roblox;
+        _isPeripheralsView = effectiveTarget == VNotch.Models.NotchView.Peripherals;
         _isAiUsageView = effectiveTarget == VNotch.Models.NotchView.AiUsage;
 
         if (effectiveTarget == VNotch.Models.NotchView.Timer)
@@ -865,6 +866,15 @@ public partial class MainWindow
             VNotch.Presenters.NotchContentTransitionPresenter.ClearTransformAndEffects(RobloxContent);
             ResizeHostWindowHeight(_robloxViewHeight);
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, SettleRobloxNotchToFit);
+        }
+        else if (effectiveTarget == VNotch.Models.NotchView.Peripherals)
+        {
+            _isTimerView = false;
+            _isSecondaryView = false;
+            _isAudioView = false;
+            VNotch.Presenters.NotchContentTransitionPresenter.ClearTransformAndEffects(PeripheralsContent);
+            ResizeHostWindowHeight(_peripheralsViewHeight);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, SettlePeripheralsNotchToFit);
         }
         else if (effectiveTarget == VNotch.Models.NotchView.AiUsage)
         {
@@ -1333,6 +1343,7 @@ public partial class MainWindow
         if (_isPiView) return LastExpandedView.Pi;
         if (_isSchoolView) return LastExpandedView.School;
         if (_isRobloxView) return LastExpandedView.Roblox;
+        if (_isPeripheralsView) return LastExpandedView.Peripherals;
         if (_isAudioView) return LastExpandedView.Audio;
         if (_isTimerView) return LastExpandedView.Timer;
         if (_isSecondaryView) return LastExpandedView.Secondary;
@@ -1357,6 +1368,7 @@ public partial class MainWindow
                 LastExpandedView.Pi => VNotch.Models.NotchView.Pi,
                 LastExpandedView.School => VNotch.Models.NotchView.School,
                 LastExpandedView.Roblox => VNotch.Models.NotchView.Roblox,
+                LastExpandedView.Peripherals => VNotch.Models.NotchView.Peripherals,
                 LastExpandedView.AiUsage => VNotch.Models.NotchView.AiUsage,
                 _ => VNotch.Models.NotchView.Media
             };
@@ -1650,6 +1662,7 @@ public partial class MainWindow
         VNotch.Presenters.NotchContentTransitionPresenter.ResetElementVisualState(PiContent);
         VNotch.Presenters.NotchContentTransitionPresenter.ResetElementVisualState(SchoolContent);
         VNotch.Presenters.NotchContentTransitionPresenter.ResetElementVisualState(RobloxContent);
+        VNotch.Presenters.NotchContentTransitionPresenter.ResetElementVisualState(PeripheralsContent);
         if (AiUsageContent != null)
             VNotch.Presenters.NotchContentTransitionPresenter.ResetElementVisualState(AiUsageContent);
 
@@ -1672,6 +1685,7 @@ public partial class MainWindow
         _isPiView = false;
         _isSchoolView = false;
         _isRobloxView = false;
+        _isPeripheralsView = false;
         _isAiUsageView = false;
     }
 
@@ -1836,6 +1850,7 @@ public partial class MainWindow
             NotchView.Pi => PrepareForkExpansion(PiContent, effectiveTarget, switchingExpandedViews, currentHeight),
             NotchView.School => PrepareForkExpansion(SchoolContent, effectiveTarget, switchingExpandedViews, currentHeight),
             NotchView.Roblox => PrepareForkExpansion(RobloxContent, effectiveTarget, switchingExpandedViews, currentHeight),
+            NotchView.Peripherals => PrepareForkExpansion(PeripheralsContent, effectiveTarget, switchingExpandedViews, currentHeight),
             _ => PrepareMediaExpansion(currentHeight)
         };
 
@@ -1848,6 +1863,7 @@ public partial class MainWindow
             NotchView.Claude => (ClaudeViewWidth, _claudeViewHeight = MeasureClaudeViewHeight()),
             NotchView.Pi => (HomeViewWidth, MeasureHomeViewHeight()),
             NotchView.Roblox => (RobloxViewWidth, MeasureRobloxViewHeight()),
+            NotchView.Peripherals => (PeripheralsViewWidth, MeasurePeripheralsViewHeight()),
             _ => (SchoolViewWidth, MeasureSchoolViewHeight())
         };
         content.Width = width - content.Margin.Left - content.Margin.Right;

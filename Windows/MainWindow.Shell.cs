@@ -50,9 +50,9 @@ public partial class MainWindow
     {
         var open = new GlassClipGrid { Name = "OpenShellContent", Opacity = 0, UseLayoutRounding = false };
         FrameworkElement[] elements = [ExpandedContent, TimerContent, SecondaryContent, CameraContent,
-            ClaudeContent, PiContent, SchoolContent, RobloxContent, AudioContent,
+            ClaudeContent, PiContent, SchoolContent, RobloxContent, PeripheralsContent, AudioContent,
             NavIconsPanel, NavIconsBackground, SharedSettingsHost,
-            SystemBackdrop, HomeBackdrop, SchoolBackdrop, RobloxBackdrop, ClaudeBackdrop];
+            SystemBackdrop, HomeBackdrop, SchoolBackdrop, RobloxBackdrop, PeripheralsBackdrop, ClaudeBackdrop];
         foreach (var element in elements)
         {
             ((Panel)element.Parent).Children.Remove(element);
@@ -348,6 +348,7 @@ public partial class MainWindow
         NotchView.Pi => PiCenter,
         NotchView.School => SchoolCenter,
         NotchView.Roblox => RobloxCenter,
+        NotchView.Peripherals => PeripheralsCenter,
         NotchView.Timer => ControlCenter,
         _ => null
     };
@@ -400,7 +401,7 @@ public partial class MainWindow
         handled = true;
         _shellAttachment.Detach(true);
         FrameworkElement host = ReferenceEquals(center, PiCenter) ? PiContent : ReferenceEquals(center, SchoolCenter) ? SchoolContent :
-            ReferenceEquals(center, RobloxCenter) ? RobloxContent : TimerContent;
+            ReferenceEquals(center, RobloxCenter) ? RobloxContent : ReferenceEquals(center, PeripheralsCenter) ? PeripheralsContent : TimerContent;
         double height = ReferenceEquals(center, PiCenter) ? MeasureHomeViewHeight() :
             ReferenceEquals(center, SchoolCenter) ? MeasureSchoolViewHeight() :
             Math.Min(CenterViewMaxHeight, _shellDragStartHeight + center.DrawerHeight - _shellDrawerStartHeight);
