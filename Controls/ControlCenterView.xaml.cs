@@ -227,6 +227,7 @@ public partial class ControlCenterView : UserControl, IDisposable
         _piTimer?.Stop();
         _robloxTimer?.Stop();
         _mouseTimer?.Stop();
+        _mouseStillRead?.Stop();
         _schoolCountdownTimer?.Stop();
         StopDrawerWheel();
         if (_drawerHeight != null) Motion.Stop(_drawerHeight, WeatherTween.ValueProperty);

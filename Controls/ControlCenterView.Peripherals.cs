@@ -17,8 +17,12 @@ namespace VNotch.Controls;
 /// </summary>
 public partial class ControlCenterView
 {
-    private static readonly TimeSpan MouseRetryInterval = TimeSpan.FromSeconds(4);
-    private const int MouseTicksPerRead = 8;
+    // Every read holds up the mouse's movement for a moment (it goes over the radio): the tab reads only what it shows,
+    // once, and only while the pointer rests (the hand is off the mouse, so nobody feels it); it asks again only while
+    // the mouse does not answer.
+    private static readonly TimeSpan MouseRetryInterval = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan MouseStillFor = TimeSpan.FromMilliseconds(600);
+    private static readonly TimeSpan MouseStillCheck = TimeSpan.FromMilliseconds(100);
     private static readonly Color MouseViolet = Color.FromRgb(0x9C, 0x8C, 0xF2);
     private static readonly Brush MouseInk = Frozen("#B7ACFF");
     private static readonly Brush MouseQuiet = Frozen("#59FFFFFF");
@@ -29,8 +33,10 @@ public partial class ControlCenterView
 
     private X11Mouse? _mouse;
     private IPointerSettings? _pointer;
-    private DispatcherTimer? _mouseTimer;
-    private int _mouseTicks, _mouseSliding;
+    private DispatcherTimer? _mouseTimer, _mouseStillRead;
+    private int _mouseSliding;
+    private Win32Interop.POINT _mouseCursor;
+    private DateTime _mouseCursorSince;
     private readonly StackPanel _mouseSection = new();
     private TextBlock _mouseHeading = null!, _mouseDpi = null!, _mouseSub = null!, _mouseNote = null!, _mouseBattery = null!,
         _mouseBatterySub = null!;
@@ -51,7 +57,33 @@ public partial class ControlCenterView
         MountMouseFace();
         mouse.Changed += () => Dispatcher.BeginInvoke(DispatcherPriority.Background, BuildMouse);
         _mouseTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = MouseRetryInterval };
-        _mouseTimer.Tick += (_, _) => RefreshMouse();
+        _mouseTimer.Tick += (_, _) =>
+        {
+            if (_mouse.State is not { Found: true, Answering: true }) ReadMouseWhenStill();
+        };
+        _mouseStillRead = new DispatcherTimer(DispatcherPriority.Background) { Interval = MouseStillCheck };
+        _mouseStillRead.Tick += (_, _) =>
+        {
+            bool known = Win32Interop.GetCursorPos(out var cursor);
+            if (known && (cursor.X != _mouseCursor.X || cursor.Y != _mouseCursor.Y))
+            {
+                _mouseCursor = cursor;
+                _mouseCursorSince = DateTime.UtcNow;
+                return;
+            }
+            if (known && DateTime.UtcNow - _mouseCursorSince < MouseStillFor) return;
+            _mouseStillRead.Stop();
+            RefreshMouse();
+        };
+    }
+
+    /// <summary>Reads what the tab shows as soon as the pointer has rested a moment (at once if nothing is missing).</summary>
+    private void ReadMouseWhenStill()
+    {
+        if (_mouseStillRead == null || _mouseStillRead.IsEnabled) return;
+        Win32Interop.GetCursorPos(out _mouseCursor);
+        _mouseCursorSince = DateTime.UtcNow;
+        _mouseStillRead.Start();
     }
 
     private void OnPeripheralsVisibleChanged(bool visible)
@@ -61,25 +93,31 @@ public partial class ControlCenterView
         {
             _mouseDrawerKey = "";
             BuildMouse();
-            _mouseTicks = 0;
-            RefreshMouse(force: true);
+            ReadMouseWhenStill();
             _mouseTimer?.Start();
             return;
         }
+        _mouseStillRead?.Stop();
         _mouseTimer?.Stop();
         _mouseOpenButton = 0;
         _ = _mouse.CloseAsync();
     }
 
-    /// <summary>Reads the mouse: at once when asked, every few seconds while it does not answer, else now and then.</summary>
-    private async void RefreshMouse(bool force = false)
+    /// <summary>What the face and the drawer's page show, read from the mouse if not read yet.</summary>
+    private static X11Parts MousePagePart(MousePage page) => page switch
+    {
+        MousePage.Buttons => X11Parts.Buttons,
+        MousePage.Light or MousePage.Power => X11Parts.Lighting,
+        _ => X11Parts.None
+    };
+
+    /// <summary>Loads what the tab shows now and was not read yet; nothing goes to the mouse when all of it is there.</summary>
+    private async void RefreshMouse()
     {
         if (_mouse == null || _disposed || _mouseSliding > 0) return;
-        var state = _mouse.State;
-        if (!force && state.Answering && ++_mouseTicks % MouseTicksPerRead != 0) return;
         try
         {
-            await _mouse.RefreshAsync();
+            await _mouse.LoadAsync(X11Parts.Face | MousePagePart(_mousePage));
         }
         catch (Exception ex)
         {
@@ -231,6 +269,7 @@ public partial class ControlCenterView
             _mouseOpenButton = 0;
             _mouseDrawerKey = "";
             BuildMouse();
+            ReadMouseWhenStill();
         }).Root;
         tabs.Margin = new Thickness(0, 0, 0, 10);
         _mouseDrawerHost = new StackPanel();

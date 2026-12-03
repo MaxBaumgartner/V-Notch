@@ -125,21 +125,41 @@ internal sealed record X11State
 
 internal enum X11Problem { NotConfirmed, ButtonsDiffer }
 
+/// <summary>The settings in groups, one report each: the face needs only DPI and the polling rate.</summary>
+[Flags]
+internal enum X11Parts
+{
+    None = 0,
+    Dpi = 1,
+    Polling = 2,
+    Lighting = 4,
+    Buttons = 8,
+    Face = Dpi | Polling,
+    All = Dpi | Polling | Lighting | Buttons
+}
+
 /// <summary>
 /// One mouse: reads its settings and changes one thing at a time as the user asks. Every change starts from the bytes
 /// the mouse last returned and alters only the asked-for field, so settings V-Notch does not know stay as they are.
 /// Nothing is ever sent on its own: no defaults, no profile switches, no firmware reports.
+/// Every read goes over the radio and holds up the mouse's movement for a moment, so each report is read once, when
+/// it is first needed, with a pause between reports; it is read again only before a change, if older than a while.
 /// </summary>
 internal sealed class X11Mouse : IDisposable
 {
     private static readonly TimeSpan GrantDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan AckTimeout = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan StaleReplyDelay = TimeSpan.FromMilliseconds(30);
+    private static readonly TimeSpan ReadGap = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(2);
     private const int ReadAttempts = 4;
     private const string LogTag = "MOUSE";
 
     private readonly Func<IX11Link?> _open;
     private readonly Func<TimeSpan, Task> _delay;
+    private readonly Func<DateTime> _now;
+    private readonly Dictionary<X11Parts, DateTime> _readAt = [];
+    private int? _profile;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _sync = new();
     private IX11Link? _link;
@@ -148,10 +168,11 @@ internal sealed class X11Mouse : IDisposable
     private X11State _state = X11State.Unknown;
     private bool _disposed;
 
-    public X11Mouse(Func<IX11Link?>? open = null, Func<TimeSpan, Task>? delay = null)
+    public X11Mouse(Func<IX11Link?>? open = null, Func<TimeSpan, Task>? delay = null, Func<DateTime>? now = null)
     {
         _open = open ?? X11HidLink.Open;
         _delay = delay ?? (wait => Task.Delay(wait));
+        _now = now ?? (() => DateTime.UtcNow);
     }
 
     /// <summary>Raised on a background thread after <see cref="State"/> changed.</summary>
@@ -163,41 +184,85 @@ internal sealed class X11Mouse : IDisposable
     }
 
     /// <summary>Reads every setting again (opening the receiver when needed).</summary>
-    public Task RefreshAsync() => RunAsync(async () =>
+    public Task RefreshAsync() => LoadAsync(X11Parts.All, again: true);
+
+    /// <summary>
+    /// Reads the asked-for parts that were not read yet (all of them with <paramref name="again"/>). When the first
+    /// gets no answer the rest are not tried: the mouse sleeps, or the receiver is gone.
+    /// </summary>
+    public Task LoadAsync(X11Parts parts, bool again = false) => RunAsync(async () =>
     {
         var link = EnsureLink();
         if (link == null)
         {
+            _readAt.Clear();
+            _profile = null;
             Update(_ => X11State.Unknown);
             return true;
         }
-        Update(s => s with { Found = true, Wired = link.Wired, Loading = true });
-        int profile = X11Protocol.ParseProfile(await ReadAsync(link, X11Protocol.ProfileReport, 0x00) ?? []);
-        var dpi = X11DpiSettings.Parse(await ReadAsync(link, X11Protocol.DpiReport, (byte)profile));
-        var lighting = X11LightingSettings.Parse(await ReadAsync(link, X11Protocol.LightingReport, (byte)profile));
-        var polling = X11PollingSettings.Parse(await ReadAsync(link, X11Protocol.PollingReport, (byte)profile));
-        var buttons = X11ButtonSettings.ParseRead(await ReadAsync(link, X11Protocol.ButtonsReport, (byte)profile) ?? []);
-        bool answering = dpi != null || lighting != null || polling != null || buttons != null;
-        Update(s => s with
+        Update(s => s with { Found = true, Wired = link.Wired });
+        var wanted = Enum.GetValues<X11Parts>().Where(p => p is X11Parts.Dpi or X11Parts.Polling or X11Parts.Lighting or X11Parts.Buttons
+            && parts.HasFlag(p) && (again || !_readAt.ContainsKey(p))).ToList();
+        if (wanted.Count == 0) return true;
+        Update(s => s with { Loading = true });
+        bool answered = false;
+        foreach (var part in wanted)
         {
-            Loading = false,
-            Answering = answering,
-            ProfileId = profile,
-            Dpi = dpi ?? s.Dpi,
-            Lighting = lighting ?? s.Lighting,
-            Polling = polling ?? s.Polling,
-            Buttons = buttons ?? s.Buttons
-        });
+            if (part != wanted[0]) await _delay(ReadGap);
+            bool read = await ReadPartAsync(link, part);
+            answered |= read;
+            if (!answered) break;
+        }
+        Update(s => s with { Loading = false, Answering = answered });
         // Nothing answered: the receiver may be gone or the mouse switched mode; look it up again next time.
-        if (!answering) CloseLink();
+        if (!answered) CloseLink();
         return true;
     }, false);
 
-    public Task<bool> SelectStageAsync(int stage) => ChangeAsync(s => s.Dpi, d => d.WithCurrentStage(stage), d => d.ToReport(), (s, d) => s with { Dpi = d });
-    public Task<bool> SetDpiAsync(int stage, int dpi) => ChangeAsync(s => s.Dpi, d => d.WithDpi(stage, dpi), d => d.ToReport(), (s, d) => s with { Dpi = d });
-    public Task<bool> SetAngleSnapAsync(bool on) => ChangeAsync(s => s.Dpi, d => d.WithAngleSnap(on), d => d.ToReport(), (s, d) => s with { Dpi = d });
-    public Task<bool> SetRippleControlAsync(bool on) => ChangeAsync(s => s.Dpi, d => d.WithRippleControl(on), d => d.ToReport(), (s, d) => s with { Dpi = d });
-    public Task<bool> SetPollingRateAsync(int hz) => ChangeAsync(s => s.Polling, p => p.WithRate(hz), p => p.ToReport(), (s, p) => s with { Polling = p });
+    private async Task<bool> ReadPartAsync(IX11Link link, X11Parts part)
+    {
+        if (_profile == null)
+        {
+            byte[]? data = await ReadAsync(link, X11Protocol.ProfileReport, 0x00);
+            if (data == null) return false;
+            _profile = X11Protocol.ParseProfile(data);
+            await _delay(ReadGap);
+        }
+        byte profile = (byte)_profile.Value;
+        switch (part)
+        {
+            case X11Parts.Dpi:
+                if (X11DpiSettings.Parse(await ReadAsync(link, X11Protocol.DpiReport, profile) ?? []) is not { } dpi) return false;
+                Update(s => s with { Dpi = dpi, ProfileId = profile });
+                break;
+            case X11Parts.Polling:
+                if (X11PollingSettings.Parse(await ReadAsync(link, X11Protocol.PollingReport, profile) ?? []) is not { } polling) return false;
+                Update(s => s with { Polling = polling, ProfileId = profile });
+                break;
+            case X11Parts.Lighting:
+                if (X11LightingSettings.Parse(await ReadAsync(link, X11Protocol.LightingReport, profile) ?? []) is not { } lighting) return false;
+                Update(s => s with { Lighting = lighting, ProfileId = profile });
+                break;
+            case X11Parts.Buttons:
+                if (X11ButtonSettings.ParseRead(await ReadAsync(link, X11Protocol.ButtonsReport, profile) ?? []) is not { } buttons) return false;
+                Update(s => s with { Buttons = buttons, ProfileId = profile });
+                break;
+            default:
+                return false;
+        }
+        _readAt[part] = _now();
+        return true;
+    }
+
+    /// <summary>Before a change: the part as the mouse has it now, read again only when the last read is a while ago.</summary>
+    private async Task<bool> EnsureFreshAsync(IX11Link link, X11Parts part) =>
+        (_readAt.TryGetValue(part, out var at) && _now() - at < FreshFor) || await ReadPartAsync(link, part);
+
+    public Task<bool> SelectStageAsync(int stage) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithCurrentStage(stage), d => d.ToReport(), (s, d) => s with { Dpi = d });
+    public Task<bool> SetDpiAsync(int stage, int dpi) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithDpi(stage, dpi), d => d.ToReport(), (s, d) => s with { Dpi = d });
+    public Task<bool> SetAngleSnapAsync(bool on) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithAngleSnap(on), d => d.ToReport(), (s, d) => s with { Dpi = d });
+    public Task<bool> SetRippleControlAsync(bool on) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithRippleControl(on), d => d.ToReport(), (s, d) => s with { Dpi = d });
+    public Task<bool> SetPollingRateAsync(int hz) => ChangeAsync(X11Parts.Polling, s => s.Polling, p => p.WithRate(hz), p => p.ToReport(), (s, p) => s with { Polling = p });
     public Task<bool> SetLightModeAsync(X11LightMode mode) => ChangeLighting(l => l.WithMode(mode));
     public Task<bool> SetLightColourAsync(byte r, byte g, byte b) => ChangeLighting(l => l.WithColour(r, g, b));
     public Task<bool> SetBrightnessAsync(int level) => ChangeLighting(l => l.WithBrightness(level));
@@ -212,10 +277,10 @@ internal sealed class X11Mouse : IDisposable
     /// </summary>
     public Task<bool> SetButtonAsync(int slot, X11ButtonAction action) => RunAsync(async () =>
     {
-        var state = State;
-        if (!state.CanWrite || !state.ButtonsEditable || state.Buttons is not { } current || slot == X11ButtonSettings.LeftSlot) return false;
+        if (!State.CanWrite || !State.ButtonsEditable || State.Buttons == null || slot == X11ButtonSettings.LeftSlot) return false;
         var link = EnsureLink();
-        if (link == null) return false;
+        if (link == null || !await EnsureFreshAsync(link, X11Parts.Buttons) || State.Buttons is not { } current) return false;
+        var state = State;
         X11ButtonSettings next;
         try { next = current.With(slot, action); }
         catch (ArgumentOutOfRangeException) { return false; }
@@ -233,6 +298,7 @@ internal sealed class X11Mouse : IDisposable
             return false;
         }
         Update(s => s with { Buttons = read ?? next, Problem = null });
+        _readAt[X11Parts.Buttons] = _now();
         return true;
     }, false);
 
@@ -244,20 +310,20 @@ internal sealed class X11Mouse : IDisposable
     }, false);
 
     private Task<bool> ChangeLighting(Func<X11LightingSettings, X11LightingSettings> change) =>
-        ChangeAsync(s => s.Lighting, change, l => l.ToReport(), (s, l) => s with { Lighting = l });
+        ChangeAsync(X11Parts.Lighting, s => s.Lighting, change, l => l.ToReport(), (s, l) => s with { Lighting = l });
 
-    private Task<bool> ChangeAsync<T>(Func<X11State, T?> pick, Func<T, T> change, Func<T, byte[]> report, Func<X11State, T, X11State> store)
-        where T : class => RunAsync(async () =>
+    private Task<bool> ChangeAsync<T>(X11Parts part, Func<X11State, T?> pick, Func<T, T> change, Func<T, byte[]> report,
+        Func<X11State, T, X11State> store) where T : class => RunAsync(async () =>
     {
-        var state = State;
-        if (!state.CanWrite || pick(state) is not { } current) return false;
+        if (!State.CanWrite) return false;
         var link = EnsureLink();
-        if (link == null) return false;
+        if (link == null || !await EnsureFreshAsync(link, part) || pick(State) is not { } current) return false;
         T next;
         try { next = change(current); }
         catch (ArgumentOutOfRangeException) { return false; }
         bool confirmed = await WriteAsync(link, report(next));
         Update(s => confirmed ? store(s, next) with { Problem = null } : s with { Problem = X11Problem.NotConfirmed });
+        if (confirmed) _readAt[part] = _now();
         return confirmed;
     }, false);
 

@@ -27,7 +27,54 @@ public sealed class X11MouseTests
         Assert.True(state.ButtonsEditable);
         // Only grants went out, one before each report read.
         Assert.All(link.Sent, report => Assert.Equal(X11Protocol.ReadGrantReport, report[0]));
-        Assert.Equal(new byte[] { 0x0C, 0x04, 0x05, 0x06, 0x08 }, link.Sent.Select(r => r[1]));
+        Assert.Equal(new byte[] { 0x0C, 0x04, 0x06, 0x05, 0x08 }, link.Sent.Select(r => r[1]));
+    }
+
+    [Fact]
+    public async Task TheFaceReadsOnlyWhatItShowsAndOnlyOnce()
+    {
+        // Every read holds up the mouse's movement for a moment over the radio: none that is not needed.
+        var link = new FakeX11Link();
+        using var mouse = Mouse(link);
+        await mouse.LoadAsync(X11Parts.Face);
+        Assert.Equal(new byte[] { 0x0C, 0x04, 0x06 }, link.Sent.Select(r => r[1]));
+        Assert.Null(mouse.State.Lighting);
+        Assert.NotNull(mouse.State.Dpi);
+
+        link.Sent.Clear();
+        await mouse.LoadAsync(X11Parts.Face);
+        await mouse.CloseAsync();
+        await mouse.LoadAsync(X11Parts.Face);
+        Assert.Empty(link.Sent);
+
+        await mouse.LoadAsync(X11Parts.Face | X11Parts.Buttons);
+        Assert.Equal(new byte[] { 0x08 }, link.Sent.Select(r => r[1]));
+    }
+
+    [Fact]
+    public async Task AChangeReadsItsReportAgainOnlyWhenTheBytesAreOld()
+    {
+        var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var link = new FakeX11Link();
+        using var mouse = new X11Mouse(() => link, _ => Task.CompletedTask, () => now);
+        await mouse.LoadAsync(X11Parts.Face);
+        link.Sent.Clear();
+
+        Assert.True(await mouse.SetPollingRateAsync(500));
+        Assert.Equal(new byte[] { X11Protocol.PollingReport }, link.Sent.Select(r => r[0]));
+
+        // Later (the official app may have changed it meanwhile): that one report is read first, then changed.
+        now = now.AddMinutes(3);
+        link.Sent.Clear();
+        Assert.True(await mouse.SetPollingRateAsync(250));
+        Assert.Equal(new byte[] { X11Protocol.ReadGrantReport, X11Protocol.PollingReport }, link.Sent.Select(r => r[0]));
+        Assert.Equal(X11Protocol.PollingReport, link.Sent[0][1]);
+        Assert.Equal(250, mouse.State.Polling!.Rate);
+
+        // A part never read is read before its first change.
+        link.Sent.Clear();
+        Assert.True(await mouse.SetBrightnessAsync(3));
+        Assert.Equal(new byte[] { X11Protocol.ReadGrantReport, X11Protocol.LightingReport }, link.Sent.Select(r => r[0]));
     }
 
     [Fact]
