@@ -363,7 +363,7 @@ public partial class ControlCenterView : UserControl, IDisposable
         BuildLegionPage();
         _robloxDrawerKey = "";
         BuildRoblox();
-        _mouseDrawerKey = _mouseStagesKey = "";
+        _mouseDrawerKey = _mouseStagesKey = _keyboardKey = "";
         BuildMouse();
     });
 

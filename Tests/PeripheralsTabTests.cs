@@ -77,8 +77,7 @@ public sealed class PeripheralsTabTests
                          ("Buttons", ["Left", "Left click", "Side front", "Forward", "Side rear", "Back"]),
                          ("Light", ["Effect", "Static", "Colour", "Brightness", "8", "Speed", "Show DPI change", "Blink", "Glow"]),
                          ("Power", ["Sleep after", "30 s", "Deep sleep after", "10 min", "Key response", "8 ms"]),
-                         ("Windows", ["Pointer speed", "10", "Pointer precision", "Scroll lines", "3", "Double click", "500 ms", "Swap buttons"]),
-                         ("Keyboard", ["Repeat delay", "500 ms", "Repeat rate", "30 /s", "Laptop keyboard", "Backlight", "Colour"])
+                         ("Windows", ["Pointer speed", "10", "Pointer precision", "Scroll lines", "3", "Double click", "500 ms", "Swap buttons"])
                      })
             {
                 SetField(view, "_mousePage", Enum.Parse(Field(view, "_mousePage").GetType(), page));
@@ -90,6 +89,23 @@ public sealed class PeripheralsTabTests
                 window.UpdateLayout();
                 foreach (string text in texts) Assert.Contains(text, Drawer());
             }
+
+            // "Mouse | Keyboard" on top; the keyboard has its own face (no drawer), and the mouse's face steps aside.
+            var sections = Descendants<TextBlock>((Border)Field(view, "_peripheralSectionSlot")).Select(t => t.Text).ToList();
+            Assert.Equal(new[] { "Mouse", "Keyboard" }, sections);
+            Invoke(view, "ShowPeripheralSection", Enum.Parse(Field(view, "_peripheralSection").GetType(), "Keyboard"));
+            for (int i = 0; i < 100 && (int)Field(view, "_laptopKeyboardRead") == 1; i++) await Task.Delay(10);
+            window.UpdateLayout();
+            var keyboardFace = (StackPanel)Field(view, "_keyboardFacePanel");
+            Assert.Equal((Visibility.Visible, Visibility.Collapsed), (keyboardFace.Visibility, ((StackPanel)Field(view, "_mouseFacePanel")).Visibility));
+            var keyboardTexts = Descendants<TextBlock>(keyboardFace).Select(t => t.Text).ToList();
+            foreach (string text in new[] { "Repeat delay", "500 ms", "Repeat rate", "30 /s", "Laptop keyboard", "Backlight", "Colour" })
+                Assert.Contains(text, keyboardTexts);
+            Assert.Equal(0, view.DrawerHeight);
+            Invoke(view, "ShowPeripheralSection", Enum.Parse(Field(view, "_peripheralSection").GetType(), "Mouse"));
+            window.UpdateLayout();
+            Assert.Equal(Visibility.Collapsed, keyboardFace.Visibility);
+            Assert.NotNull(Field(view, "_mouseDrawerHost"));
 
             // The mouse asleep: a line says so, and nothing can be changed.
             link.Asleep = true;

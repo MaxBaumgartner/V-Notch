@@ -12,9 +12,11 @@ using VNotch.Services.Peripherals;
 namespace VNotch.Controls;
 
 /// <summary>
-/// The mouse and keyboard tab. The face shows the Attack Shark X11's active DPI with its stages to pick from, the
-/// polling rate and the battery; the drawer holds every setting of the mouse (DPI, buttons, light, power) and
-/// Windows' own mouse settings. Changes go to the mouse only when the user makes them, one at a time and confirmed.
+/// The mouse and keyboard tab: one tab for both, neither in front, switched by "Mouse | Keyboard" at its top. Mouse:
+/// the Attack Shark X11's active DPI with its stages to pick from, the polling rate and the battery on the face, every
+/// setting of the mouse (DPI, buttons, light, power) and Windows' mouse settings in the drawer. Keyboard: the laptop
+/// keyboard's light and Windows' key repeat, all on the face. Changes go to a device only when the user makes them,
+/// one at a time and confirmed.
 /// </summary>
 public partial class ControlCenterView
 {
@@ -30,7 +32,16 @@ public partial class ControlCenterView
     private static readonly Brush MouseFillBrush = Frozen("#6E9C8CF2");
     private const double MouseSliderWidth = 300, MouseSliderHeight = 24, MouseLabelWidth = 128;
 
-    private enum MousePage { Dpi, Buttons, Light, Power, Windows, Keyboard }
+    private enum MousePage { Dpi, Buttons, Light, Power, Windows }
+
+    private enum PeripheralSection { Mouse, Keyboard }
+
+    private PeripheralSection _peripheralSection = PeripheralSection.Mouse;
+    private StackPanel _mouseFacePanel = null!, _keyboardFacePanel = null!;
+    private Border _peripheralSectionSlot = null!;
+    // Where the rows being built go: the drawer's page or the keyboard face.
+    private StackPanel _mouseRows = new();
+    private string _keyboardKey = "", _peripheralSectionKey = "";
 
     private X11Mouse? _mouse;
     private IPointerSettings? _pointer;
@@ -174,8 +185,12 @@ public partial class ControlCenterView
         _mouseNote = SchoolText("", 13);
         _mouseNote.Margin = new Thickness(0, 10, 0, 0);
         _mouseNote.TextWrapping = TextWrapping.Wrap;
-        var face = new StackPanel { Margin = new Thickness(4, 0, 4, 3), Children = { SchoolColumns(copy, batteryCard), _mouseStagesSlot, _mouseNote } };
-        _mouseSection.Children.Add(face);
+        _mouseFacePanel = new StackPanel { Margin = new Thickness(4, 0, 4, 3), Children = { SchoolColumns(copy, batteryCard), _mouseStagesSlot, _mouseNote } };
+        _keyboardFacePanel = new StackPanel { Margin = new Thickness(4, 2, 4, 3), Visibility = Visibility.Collapsed };
+        _peripheralSectionSlot = new Border { Margin = new Thickness(4, 0, 4, 12), HorizontalAlignment = HorizontalAlignment.Left };
+        _mouseSection.Children.Add(_peripheralSectionSlot);
+        _mouseSection.Children.Add(_mouseFacePanel);
+        _mouseSection.Children.Add(_keyboardFacePanel);
         ControlScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         SetMoodColors(MouseViolet, Lift(MouseViolet, .2), Color.FromRgb(0x6E, 0x7F, 0xD6));
     }
@@ -185,6 +200,10 @@ public partial class ControlCenterView
         if (_disposed || _mouse == null) return;
         var state = _mouse.State;
         bool settings = state.Dpi != null;
+        bool keyboard = _peripheralSection == PeripheralSection.Keyboard;
+        PaintPeripheralSections();
+        _mouseFacePanel.Visibility = keyboard ? Visibility.Collapsed : Visibility.Visible;
+        _keyboardFacePanel.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
         _mouseLive.Fill = state.Answering ? MouseInk : MouseQuiet;
         _mouseHeading.Text = "Attack Shark X11" + (state.Found ? $"  ·  {(state.Wired ? Say("Kabel", "Cable") : "2,4 GHz")}" : "");
 
@@ -225,7 +244,8 @@ public partial class ControlCenterView
             : "");
         if (_backdrop != null) _backdrop.Intensity = state.Answering ? .32 : .22;
 
-        if (_mouseSliding == 0)
+        if (_mouseSliding == 0 && keyboard) FillKeyboardFace();
+        else if (_mouseSliding == 0)
         {
             string key = MouseDrawerKey(state);
             if (key != _mouseDrawerKey)
@@ -238,6 +258,43 @@ public partial class ControlCenterView
             }
         }
         ContentHeightChanged?.Invoke();
+    }
+
+    /// <summary>"Mouse | Keyboard" at the top of the tab, in the app's language.</summary>
+    private void PaintPeripheralSections()
+    {
+        string key = $"{Loc.CurrentLanguage}|{_peripheralSection}";
+        if (key == _peripheralSectionKey) return;
+        _peripheralSectionKey = key;
+        _peripheralSectionSlot.Child = Segmented([Say("Maus", "Mouse"), Say("Tastatur", "Keyboard")], (int)_peripheralSection,
+            index => ShowPeripheralSection((PeripheralSection)index)).Root;
+    }
+
+    /// <summary>Switches between the mouse (face and drawer) and the keyboard (face only).</summary>
+    private void ShowPeripheralSection(PeripheralSection section)
+    {
+        if (section == _peripheralSection) return;
+        _peripheralSection = section;
+        _mouseOpenButton = _mouseOpenStage = 0;
+        if (section == PeripheralSection.Keyboard)
+        {
+            RemoveCompactDrawer();
+            _mouseDrawerHost = null;
+        }
+        _mouseDrawerKey = _keyboardKey = "";
+        _peripheralSectionKey = "";
+        BuildMouse();
+        if (section == PeripheralSection.Mouse) ReadMouseWhenStill();
+    }
+
+    private void FillKeyboardFace()
+    {
+        string key = string.Join("|", Loc.CurrentLanguage, _laptopKeyboardRead, _laptopKeyboard, _pointer?.Read());
+        if (key == _keyboardKey) return;
+        _keyboardKey = key;
+        _keyboardFacePanel.Children.Clear();
+        _mouseRows = _keyboardFacePanel;
+        FillKeyboardPage();
     }
 
     private static string MouseNote(X11State state)
@@ -280,7 +337,7 @@ public partial class ControlCenterView
 
     private StackPanel ComposeMouseDrawer()
     {
-        var pages = new[] { "DPI", Say("Tasten", "Buttons"), Say("Licht", "Light"), Say("Energie", "Power"), "Windows", Say("Tastatur", "Keyboard") };
+        var pages = new[] { "DPI", Say("Tasten", "Buttons"), Say("Licht", "Light"), Say("Energie", "Power"), "Windows" };
         var tabs = Segmented(pages, (int)_mousePage, index =>
         {
             _mousePage = (MousePage)index;
@@ -299,6 +356,7 @@ public partial class ControlCenterView
         if (_mouseDrawerHost == null || _mouse == null) return;
         var state = _mouse.State;
         _mouseDrawerHost.Children.Clear();
+        _mouseRows = _mouseDrawerHost;
         switch (_mousePage)
         {
             case MousePage.Dpi: FillMouseDpi(state); break;
@@ -306,7 +364,6 @@ public partial class ControlCenterView
             case MousePage.Light: FillMouseLight(state); break;
             case MousePage.Power: FillMousePower(state); break;
             case MousePage.Windows: FillPointerPage(); break;
-            case MousePage.Keyboard: FillKeyboardPage(); break;
         }
     }
 
@@ -356,7 +413,7 @@ public partial class ControlCenterView
                     MouseChange(m => m.SetStageColourAsync(at, colour.R, colour.G, colour.B));
                 });
                 colours.Margin = new Thickness(MouseLabelWidth, 0, 0, 10);
-                _mouseDrawerHost!.Children.Add(colours);
+                _mouseRows.Children.Add(colours);
             }
         }
         MouseSwitchRow("Angle Snap", Say("Gerade Linien begradigen", "Straightens near-straight lines"), dpi.AngleSnap, state.CanWrite,
@@ -451,11 +508,11 @@ public partial class ControlCenterView
                 };
                 choices.Children.Add(option);
             }
-            _mouseDrawerHost!.Children.Add(choices);
+            _mouseRows.Children.Add(choices);
         }
         if (!state.ButtonsEditable)
-            _mouseDrawerHost!.Children.Add(MouseHint(Say("Tasten werden für diese Maus nur angezeigt.", "Buttons are only shown for this mouse.")));
-        _mouseDrawerHost!.Children.Add(MouseHint(Say("Makros bleiben, wie sie in der Attack-Shark-App eingestellt sind.",
+            _mouseRows.Children.Add(MouseHint(Say("Tasten werden für diese Maus nur angezeigt.", "Buttons are only shown for this mouse.")));
+        _mouseRows.Children.Add(MouseHint(Say("Makros bleiben, wie sie in der Attack-Shark-App eingestellt sind.",
             "Macros stay as set in the Attack Shark app.")));
     }
 
@@ -552,7 +609,7 @@ public partial class ControlCenterView
         MouseRow(Say("Tastenreaktion", "Key response"), MouseSlider(light.KeyResponseMs, 4, 50, logarithmic: false,
             snap: v => Math.Round(v / 2) * 2, format: v => $"{v:0} ms",
             commit: v => MouseChange(m => m.SetKeyResponseAsync((int)v)), enabled: state.CanWrite));
-        _mouseDrawerHost!.Children.Add(MouseHint(Say("Kürzere Tastenreaktion klickt schneller, kann aber doppelt auslösen.",
+        _mouseRows.Children.Add(MouseHint(Say("Kürzere Tastenreaktion klickt schneller, kann aber doppelt auslösen.",
             "A shorter key response clicks faster but may double-click.")));
 
         static string Minutes(double v) => v < 1 ? "30 s" : v.ToString(v % 1 == 0 ? "0" : "0.0", Loc.GetCulture()) + " min";
@@ -605,9 +662,9 @@ public partial class ControlCenterView
             }
         }
         else if (_laptopKeyboardRead == 2)
-            _mouseDrawerHost!.Children.Add(MouseHint(Say("Das Licht der Laptop-Tastatur geht über den OMEN-Helfer; er antwortet gerade nicht.",
+            _mouseRows.Children.Add(MouseHint(Say("Das Licht der Laptop-Tastatur geht über den OMEN-Helfer; er antwortet gerade nicht.",
                 "The laptop keyboard's light goes through the OMEN helper; it does not answer right now.")));
-        _mouseDrawerHost!.Children.Add(MouseHint(Say("Licht und Tasten einer externen Tastatur stellt deren eigenes Programm ein.",
+        _mouseRows.Children.Add(MouseHint(Say("Licht und Tasten einer externen Tastatur stellt deren eigenes Programm ein.",
             "An external keyboard's light and keys are set in its own program.")));
     }
 
@@ -691,7 +748,7 @@ public partial class ControlCenterView
     private void MouseEmpty()
     {
         var state = _mouse?.State;
-        _mouseDrawerHost!.Children.Add(MouseHint(state is not { Found: true } ? Say("Keine Maus verbunden.", "No mouse connected.")
+        _mouseRows.Children.Add(MouseHint(state is not { Found: true } ? Say("Keine Maus verbunden.", "No mouse connected.")
             : state.Answering || state.Loading ? Say("Wird gelesen, sobald die Hand von der Maus ist …", "Read as soon as the hand is off the mouse …")
             : Say("Die Maus schläft – kurz bewegen, dann wird gelesen.", "The mouse is asleep – move it briefly and it is read.")));
     }
@@ -716,7 +773,7 @@ public partial class ControlCenterView
         DockPanel.SetDock(label, Dock.Left);
         row.Children.Add(label);
         row.Children.Add(control);
-        _mouseDrawerHost!.Children.Add(row);
+        _mouseRows.Children.Add(row);
     }
 
     private void MouseSwitchRow(string label, string note, bool on, bool enabled, Action<bool> changed)
