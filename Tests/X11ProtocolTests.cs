@@ -122,6 +122,12 @@ public sealed class X11ProtocolTests
         OnlyChanged(read, written, must: [6, 7], may: [13, 50, 51]);
         Assert.Equal((9000, 0, 0), (X11DpiSettings.Parse(written)!.Dpi(6), written[6] & 0x20, written[7] & 0x20));
 
+        // A stage's colour and how a DPI change shows: only their own bytes.
+        written = dpi.WithColour(2, 0x9B, 0x30, 0xFF).WithIndicator(1).ToReport();
+        OnlyChanged(read, written, must: [28, 29, 30, 49], may: [50, 51]);
+        Assert.Equal(((byte)0x9B, (byte)0x30, (byte)0xFF), X11DpiSettings.Parse(written)!.Colour(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => dpi.WithIndicator(4));
+
         written = dpi.WithCurrentStage(5).WithAngleSnap(true).ToReport();
         OnlyChanged(read, written, must: [3, 24], may: [50, 51]);
         Assert.Throws<ArgumentOutOfRangeException>(() => dpi.WithCurrentStage(7));

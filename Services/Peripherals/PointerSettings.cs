@@ -2,8 +2,11 @@ using System.Runtime.InteropServices;
 
 namespace VNotch.Services.Peripherals;
 
-/// <summary>Windows' own mouse settings, as Settings › Bluetooth &amp; devices › Mouse holds them.</summary>
-internal sealed record PointerValues(int Speed, bool Acceleration, int ScrollLines, int DoubleClickMs, bool SwapButtons);
+/// <summary>Windows' own mouse settings, as Settings › Bluetooth &amp; devices › Mouse holds them, and the keyboard's.</summary>
+/// <param name="KeyDelay">Delay before a held key repeats: 0 (about 250 ms) to 3 (about 1 s).</param>
+/// <param name="KeyRate">How fast a held key repeats: 0 (about 2.5 per second) to 31 (about 30).</param>
+internal sealed record PointerValues(int Speed, bool Acceleration, int ScrollLines, int DoubleClickMs, bool SwapButtons,
+    int KeyDelay = 1, int KeyRate = 31);
 
 internal interface IPointerSettings
 {
@@ -13,6 +16,8 @@ internal interface IPointerSettings
     void SetScrollLines(int lines);
     void SetDoubleClickMs(int ms);
     void SetSwapButtons(bool swap);
+    void SetKeyDelay(int delay);
+    void SetKeyRate(int rate);
 }
 
 /// <summary>
@@ -23,6 +28,8 @@ internal sealed partial class WindowsPointerSettings : IPointerSettings
 {
     public const int MinSpeed = 1, MaxSpeed = 20, MinScrollLines = 1, MaxScrollLines = 20, MinDoubleClickMs = 200, MaxDoubleClickMs = 900;
 
+    public const int MaxKeyDelay = 3, MaxKeyRate = 31;
+    private const uint SpiGetKeyboardSpeed = 0x000A, SpiSetKeyboardSpeed = 0x000B, SpiGetKeyboardDelay = 0x0016, SpiSetKeyboardDelay = 0x0017;
     private const uint SpiGetMouse = 0x0003, SpiSetMouse = 0x0004, SpiSetDoubleClickTime = 0x0020, SpiSetMouseButtonSwap = 0x0021,
         SpiGetWheelScrollLines = 0x0068, SpiSetWheelScrollLines = 0x0069, SpiGetMouseSpeed = 0x0070, SpiSetMouseSpeed = 0x0071;
     private const uint SpifUpdateIniFileAndSendChange = 0x01 | 0x02;
@@ -38,9 +45,18 @@ internal sealed partial class WindowsPointerSettings : IPointerSettings
         SystemParametersInfoW(SpiGetWheelScrollLines, 0, (IntPtr)(&lines), 0);
         // "One screen at a time" is uint.MaxValue; shown as the most lines the slider has.
         int scroll = lines > MaxScrollLines ? MaxScrollLines : (int)lines;
+        int delay = 1, rate = 31;
+        SystemParametersInfoW(SpiGetKeyboardDelay, 0, (IntPtr)(&delay), 0);
+        SystemParametersInfoW(SpiGetKeyboardSpeed, 0, (IntPtr)(&rate), 0);
         return new PointerValues(Math.Clamp(speed, MinSpeed, MaxSpeed), acceleration, Math.Max(MinScrollLines, scroll),
-            (int)GetDoubleClickTime(), GetSystemMetrics(SmSwapButton) != 0);
+            (int)GetDoubleClickTime(), GetSystemMetrics(SmSwapButton) != 0, Math.Clamp(delay, 0, MaxKeyDelay), Math.Clamp(rate, 0, MaxKeyRate));
     }
+
+    public void SetKeyDelay(int delay) =>
+        SystemParametersInfoW(SpiSetKeyboardDelay, (uint)Math.Clamp(delay, 0, MaxKeyDelay), IntPtr.Zero, SpifUpdateIniFileAndSendChange);
+
+    public void SetKeyRate(int rate) =>
+        SystemParametersInfoW(SpiSetKeyboardSpeed, (uint)Math.Clamp(rate, 0, MaxKeyRate), IntPtr.Zero, SpifUpdateIniFileAndSendChange);
 
     public void SetSpeed(int speed) =>
         SystemParametersInfoW(SpiSetMouseSpeed, 0, (IntPtr)Math.Clamp(speed, MinSpeed, MaxSpeed), SpifUpdateIniFileAndSendChange);

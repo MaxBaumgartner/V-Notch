@@ -4,6 +4,7 @@ using System.Windows.Media;
 using VNotch.Controls;
 using VNotch.Models;
 using VNotch.Services;
+using VNotch.Services.ControlCenter;
 using VNotch.Services.Peripherals;
 using Xunit;
 using static VNotch.Tests.HomeSchoolTabTests;
@@ -43,7 +44,9 @@ public sealed class PeripheralsTabTests
         using var mouse = new X11Mouse(() => link, _ => Task.CompletedTask);
         var pointer = new FakePointer();
         var view = new ControlCenterView { Page = ControlCenterPage.Peripherals };
-        view.AttachPeripherals(mouse, pointer);
+        var laptop = new LaptopStatus("balanced", false, null, null, null, true, 1, "#FF0000");
+        string? sentColour = null;
+        view.AttachPeripherals(mouse, pointer, () => laptop, _ => true, colour => { sentColour = colour; return true; });
         var window = new BackgroundWindow { Width = 584, Height = 700, Left = -20000, Top = -20000, WindowStyle = WindowStyle.None,
             Content = new Grid { Background = Brushes.Black, Children = { view } } };
         try
@@ -72,14 +75,18 @@ public sealed class PeripheralsTabTests
             foreach (var (page, texts) in new (string, string[])[]
                      {
                          ("Buttons", ["Left", "Left click", "Side front", "Forward", "Side rear", "Back"]),
-                         ("Light", ["Effect", "Static", "Colour", "Brightness", "8", "Speed"]),
+                         ("Light", ["Effect", "Static", "Colour", "Brightness", "8", "Speed", "Show DPI change", "Blink", "Glow"]),
                          ("Power", ["Sleep after", "30 s", "Deep sleep after", "10 min", "Key response", "8 ms"]),
-                         ("Windows", ["Pointer speed", "10", "Pointer precision", "Scroll lines", "3", "Double click", "500 ms", "Swap buttons"])
+                         ("Windows", ["Pointer speed", "10", "Pointer precision", "Scroll lines", "3", "Double click", "500 ms", "Swap buttons"]),
+                         ("Keyboard", ["Repeat delay", "500 ms", "Repeat rate", "30 /s", "Laptop keyboard", "Backlight", "Colour"])
                      })
             {
                 SetField(view, "_mousePage", Enum.Parse(Field(view, "_mousePage").GetType(), page));
                 SetField(view, "_mouseDrawerKey", "");
                 Invoke(view, "BuildMouse");
+                window.UpdateLayout();
+                // The laptop keyboard's light is asked for off the UI thread.
+                for (int i = 0; i < 100 && (int)Field(view, "_laptopKeyboardRead") == 1; i++) await Task.Delay(10);
                 window.UpdateLayout();
                 foreach (string text in texts) Assert.Contains(text, Drawer());
             }
@@ -124,5 +131,7 @@ public sealed class PeripheralsTabTests
         public void SetScrollLines(int lines) => _values = _values with { ScrollLines = lines };
         public void SetDoubleClickMs(int ms) => _values = _values with { DoubleClickMs = ms };
         public void SetSwapButtons(bool swap) => _values = _values with { SwapButtons = swap };
+        public void SetKeyDelay(int delay) => _values = _values with { KeyDelay = delay };
+        public void SetKeyRate(int rate) => _values = _values with { KeyRate = rate };
     }
 }

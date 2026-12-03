@@ -205,6 +205,27 @@ internal sealed class X11DpiSettings
         return new X11DpiSettings(raw);
     }
 
+    /// <summary>How the mouse shows a DPI change: 1 blinks the stage's colour, 2 shows it a moment, 3 nothing.</summary>
+    public int Indicator => _raw[49];
+
+    public X11DpiSettings WithIndicator(int indicator)
+    {
+        if (indicator is < 1 or > 3) throw new ArgumentOutOfRangeException(nameof(indicator), indicator, "1 to 3.");
+        var raw = (byte[])_raw.Clone();
+        raw[49] = (byte)indicator;
+        return new X11DpiSettings(raw);
+    }
+
+    public X11DpiSettings WithColour(int stage, byte r, byte g, byte b)
+    {
+        int at = 25 + CheckStage(stage) * 3;
+        var raw = (byte[])_raw.Clone();
+        raw[at] = r;
+        raw[at + 1] = g;
+        raw[at + 2] = b;
+        return new X11DpiSettings(raw);
+    }
+
     public X11DpiSettings WithAngleSnap(bool on) => WithNibble(3, on);
 
     public X11DpiSettings WithRippleControl(bool on) => WithNibble(4, on);

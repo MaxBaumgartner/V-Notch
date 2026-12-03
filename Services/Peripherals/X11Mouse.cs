@@ -262,6 +262,8 @@ internal sealed class X11Mouse : IDisposable
     public Task<bool> SetDpiAsync(int stage, int dpi) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithDpi(stage, dpi), d => d.ToReport(), (s, d) => s with { Dpi = d });
     public Task<bool> SetAngleSnapAsync(bool on) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithAngleSnap(on), d => d.ToReport(), (s, d) => s with { Dpi = d });
     public Task<bool> SetRippleControlAsync(bool on) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithRippleControl(on), d => d.ToReport(), (s, d) => s with { Dpi = d });
+    public Task<bool> SetStageColourAsync(int stage, byte r, byte g, byte b) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithColour(stage, r, g, b), d => d.ToReport(), (s, d) => s with { Dpi = d });
+    public Task<bool> SetDpiIndicatorAsync(int indicator) => ChangeAsync(X11Parts.Dpi, s => s.Dpi, d => d.WithIndicator(indicator), d => d.ToReport(), (s, d) => s with { Dpi = d });
     public Task<bool> SetPollingRateAsync(int hz) => ChangeAsync(X11Parts.Polling, s => s.Polling, p => p.WithRate(hz), p => p.ToReport(), (s, p) => s with { Polling = p });
     public Task<bool> SetLightModeAsync(X11LightMode mode) => ChangeLighting(l => l.WithMode(mode));
     public Task<bool> SetLightColourAsync(byte r, byte g, byte b) => ChangeLighting(l => l.WithColour(r, g, b));
@@ -433,6 +435,8 @@ internal sealed class X11Mouse : IDisposable
         {
             RuntimeLog.Warn(LogTag, $"Mouse call failed: {ex.Message}");
             CloseLink();
+            // A read that broke off is no read under way.
+            Update(s => s.Loading ? s with { Loading = false } : s);
             return failed;
         }
         finally

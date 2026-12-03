@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using VNotch.Services;
+using VNotch.Services.ControlCenter;
 using VNotch.Services.Peripherals;
 
 namespace VNotch.Controls;
@@ -29,7 +30,7 @@ public partial class ControlCenterView
     private static readonly Brush MouseFillBrush = Frozen("#6E9C8CF2");
     private const double MouseSliderWidth = 300, MouseSliderHeight = 24, MouseLabelWidth = 128;
 
-    private enum MousePage { Dpi, Buttons, Light, Power, Windows }
+    private enum MousePage { Dpi, Buttons, Light, Power, Windows, Keyboard }
 
     private X11Mouse? _mouse;
     private IPointerSettings? _pointer;
@@ -48,8 +49,20 @@ public partial class ControlCenterView
     private int _mouseOpenButton;
     private string _mouseStagesKey = "", _mouseDrawerKey = "";
 
-    internal void AttachPeripherals(X11Mouse mouse, IPointerSettings pointer)
+    // The laptop's own keyboard light, through the OMEN helper (blocking calls: always off the UI thread).
+    private Func<LaptopStatus?> _laptopRead = LaptopControl.Read;
+    private Func<bool, bool> _laptopLight = LaptopControl.SetKeyboardLight;
+    private Func<string, bool> _laptopColour = LaptopControl.SetKeyboardColor;
+    private LaptopStatus? _laptopKeyboard;
+    private int _laptopKeyboardRead;
+    private int _mouseOpenStage;
+
+    internal void AttachPeripherals(X11Mouse mouse, IPointerSettings pointer, Func<LaptopStatus?>? laptopRead = null,
+        Func<bool, bool>? laptopLight = null, Func<string, bool>? laptopColour = null)
     {
+        if (laptopRead != null) _laptopRead = laptopRead;
+        if (laptopLight != null) _laptopLight = laptopLight;
+        if (laptopColour != null) _laptopColour = laptopColour;
         _mouse = mouse;
         _pointer = pointer;
         MountCompactPage();
@@ -98,6 +111,10 @@ public partial class ControlCenterView
             return;
         }
         _mouseStillRead?.Stop();
+        // Nothing is being dragged once the tab is gone; a count left over would keep it from ever reading again.
+        _mouseSliding = 0;
+        _mouseOpenStage = 0;
+        _laptopKeyboardRead = 0;
         _mouseTimer?.Stop();
         _mouseOpenButton = 0;
         _ = _mouse.CloseAsync();
@@ -256,13 +273,14 @@ public partial class ControlCenterView
         _mouseStagesSlot.Child = segment;
     }
 
-    private string MouseDrawerKey(X11State state) => string.Join("|", Loc.CurrentLanguage, _mousePage, _mouseOpenButton, state.CanWrite,
+    private string MouseDrawerKey(X11State state) => string.Join("|", Loc.CurrentLanguage, _mousePage, _mouseOpenButton, _mouseOpenStage,
+        state.CanWrite, state.Answering, state.Loading, _laptopKeyboardRead, _laptopKeyboard,
         state.ButtonsEditable, state.Dpi?.ToReport() is { } d ? Convert.ToHexString(d) : "", state.Lighting?.ToReport() is { } l ? Convert.ToHexString(l) : "",
         state.Polling?.Rate, state.Buttons?.ToReport() is { } b ? Convert.ToHexString(b) : "", _pointer?.Read());
 
     private StackPanel ComposeMouseDrawer()
     {
-        var pages = new[] { "DPI", Say("Tasten", "Buttons"), Say("Licht", "Light"), Say("Energie", "Power"), "Windows" };
+        var pages = new[] { "DPI", Say("Tasten", "Buttons"), Say("Licht", "Light"), Say("Energie", "Power"), "Windows", Say("Tastatur", "Keyboard") };
         var tabs = Segmented(pages, (int)_mousePage, index =>
         {
             _mousePage = (MousePage)index;
@@ -288,6 +306,7 @@ public partial class ControlCenterView
             case MousePage.Light: FillMouseLight(state); break;
             case MousePage.Power: FillMousePower(state); break;
             case MousePage.Windows: FillPointerPage(); break;
+            case MousePage.Keyboard: FillKeyboardPage(); break;
         }
     }
 
@@ -307,14 +326,38 @@ public partial class ControlCenterView
         foreach (int stage in dpi.ActiveStages)
         {
             var (r, g, b) = dpi.Colour(stage);
-            var dot = new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(r, g, b)), Margin = new Thickness(0, 0, 7, 0),
-                VerticalAlignment = VerticalAlignment.Center };
             int at = stage;
+            // The stage's colour (shown on a DPI change and by the DPI light effects): a tap opens the colours.
+            var dot = new Border
+            {
+                Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromRgb(r, g, b)),
+                BorderBrush = _mouseOpenStage == stage ? CompactInk : Frozen("#40FFFFFF"), BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = state.CanWrite ? Cursors.Hand : null,
+                ToolTip = Say("Farbe der Stufe", "The stage's colour")
+            };
+            if (state.CanWrite)
+                dot.MouseLeftButtonUp += (_, e) =>
+                {
+                    e.Handled = true;
+                    _mouseOpenStage = _mouseOpenStage == at ? 0 : at;
+                    _mouseDrawerKey = "";
+                    BuildMouse();
+                };
             var slider = MouseSlider(dpi.Dpi(stage), X11Protocol.MinDpi, X11Protocol.MaxDpi, logarithmic: true,
                 snap: v => X11Protocol.SnapDpi((int)Math.Round(v)),
                 format: v => v.ToString("N0", Loc.GetCulture()), commit: v => MouseChange(m => m.SetDpiAsync(at, (int)v)), enabled: state.CanWrite);
             var label = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, SchoolText(Say($"Stufe {Ordinal(dpi, stage)}", $"Stage {Ordinal(dpi, stage)}"), 13, CompactInk) } };
             MouseRow(label, slider);
+            if (_mouseOpenStage == stage && state.CanWrite)
+            {
+                var colours = ColourSwatches((r, g, b), colour =>
+                {
+                    _mouseOpenStage = 0;
+                    MouseChange(m => m.SetStageColourAsync(at, colour.R, colour.G, colour.B));
+                });
+                colours.Margin = new Thickness(MouseLabelWidth, 0, 0, 10);
+                _mouseDrawerHost!.Children.Add(colours);
+            }
         }
         MouseSwitchRow("Angle Snap", Say("Gerade Linien begradigen", "Straightens near-straight lines"), dpi.AngleSnap, state.CanWrite,
             on => MouseChange(m => m.SetAngleSnapAsync(on)));
@@ -464,6 +507,37 @@ public partial class ControlCenterView
         var speeds = Segmented(["1", "2", "3", "4", "5"], Math.Clamp(light.Speed - 1, 0, 4), index => MouseChange(m => m.SetLightSpeedAsync(index + 1))).Root;
         LockUnless(speeds, state.CanWrite);
         MouseRow(Say("Tempo", "Speed"), speeds);
+        if (state.Dpi is { Indicator: >= 1 and <= 3 } dpi)
+        {
+            var indicator = Segmented([Say("Blinken", "Blink"), Say("Leuchten", "Glow"), Say("Aus", "Off")], dpi.Indicator - 1,
+                index => MouseChange(m => m.SetDpiIndicatorAsync(index + 1))).Root;
+            LockUnless(indicator, state.CanWrite);
+            MouseRow(Say("DPI-Wechsel zeigen", "Show DPI change"), indicator);
+        }
+    }
+
+    /// <summary>The eight colours to pick from, the current one ringed.</summary>
+    private StackPanel ColourSwatches((byte R, byte G, byte B) current, Action<Color> pick)
+    {
+        var swatches = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var colour in MouseLightColours)
+        {
+            bool chosen = colour.R == current.R && colour.G == current.G && colour.B == current.B;
+            var swatch = new Border
+            {
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand,
+                Background = new SolidColorBrush(colour), BorderBrush = chosen ? CompactInk : Frozen("#33FFFFFF"),
+                BorderThickness = new Thickness(chosen ? 2.5 : 1)
+            };
+            var choice = colour;
+            swatch.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                pick(choice);
+            };
+            swatches.Children.Add(swatch);
+        }
+        return swatches;
     }
 
     private void FillMousePower(X11State state)
@@ -502,6 +576,76 @@ public partial class ControlCenterView
         MouseSwitchRow(Say("Tasten tauschen", "Swap buttons"), Say("Rechte Taste als Hauptklick", "Right button as the main click"),
             values.SwapButtons, true, on => PointerChange(p => p.SetSwapButtons(on)));
     }
+
+    /// <summary>
+    /// Windows' key repeat and the laptop keyboard's light (through the OMEN helper). An external keyboard's own light
+    /// and keys need its maker's program: V-Notch sends nothing to keyboards whose protocol it does not know.
+    /// </summary>
+    private void FillKeyboardPage()
+    {
+        if (_pointer == null) return;
+        var values = _pointer.Read();
+        var delay = Segmented(["250 ms", "500 ms", "750 ms", "1 s"], Math.Clamp(values.KeyDelay, 0, WindowsPointerSettings.MaxKeyDelay),
+            index => PointerChange(p => p.SetKeyDelay(index))).Root;
+        MouseRow(Say("Verzögerung", "Repeat delay"), delay);
+        MouseRow(Say("Wiederholrate", "Repeat rate"), MouseSlider(values.KeyRate, 0, WindowsPointerSettings.MaxKeyRate, logarithmic: false,
+            snap: Math.Round, format: v => $"{2.5 + v * 27.5 / WindowsPointerSettings.MaxKeyRate:0} /s",
+            commit: v => PointerChange(p => p.SetKeyRate((int)v)), enabled: true));
+
+        if (_laptopKeyboardRead == 0) ReadLaptopKeyboard();
+        if (_laptopKeyboard is { KeyboardLight: { } on } laptop)
+        {
+            MouseSwitchRow(Say("Laptop-Tastatur", "Laptop keyboard"), Say("Beleuchtung", "Backlight"), on, true,
+                value => LaptopKeyboardChange(() => _laptopLight(value)));
+            if (on)
+            {
+                var current = ParseHexColour(laptop.KeyboardColor);
+                MouseRow(Say("Farbe", "Colour"), ColourSwatches(current, colour =>
+                    LaptopKeyboardChange(() => _laptopColour($"#{colour.R:X2}{colour.G:X2}{colour.B:X2}"))));
+            }
+        }
+        else if (_laptopKeyboardRead == 2)
+            _mouseDrawerHost!.Children.Add(MouseHint(Say("Das Licht der Laptop-Tastatur geht über den OMEN-Helfer; er antwortet gerade nicht.",
+                "The laptop keyboard's light goes through the OMEN helper; it does not answer right now.")));
+        _mouseDrawerHost!.Children.Add(MouseHint(Say("Licht und Tasten einer externen Tastatur stellt deren eigenes Programm ein.",
+            "An external keyboard's light and keys are set in its own program.")));
+    }
+
+    private async void ReadLaptopKeyboard()
+    {
+        _laptopKeyboardRead = 1;
+        try
+        {
+            _laptopKeyboard = await Task.Run(_laptopRead);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Error("MOUSE", ex, "Laptop keyboard read failed");
+        }
+        _laptopKeyboardRead = 2;
+        _mouseDrawerKey = "";
+        BuildMouse();
+    }
+
+    private async void LaptopKeyboardChange(Func<bool> change)
+    {
+        try
+        {
+            if (!await Task.Run(change)) RuntimeLog.Warn("MOUSE", "The OMEN helper did not take the keyboard light change.");
+            _laptopKeyboard = await Task.Run(_laptopRead);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Error("MOUSE", ex, "Laptop keyboard change failed");
+        }
+        _mouseDrawerKey = "";
+        BuildMouse();
+    }
+
+    private static (byte R, byte G, byte B) ParseHexColour(string? hex) =>
+        hex is { Length: 7 } && hex[0] == '#' && int.TryParse(hex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out int rgb)
+            ? ((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)
+            : ((byte)0, (byte)0, (byte)0);
 
     #endregion
 
@@ -546,9 +690,10 @@ public partial class ControlCenterView
 
     private void MouseEmpty()
     {
-        _mouseDrawerHost!.Children.Add(MouseHint(_mouse?.State.Found == true
-            ? Say("Sobald die Maus antwortet, stehen hier ihre Einstellungen.", "Its settings show here as soon as the mouse answers.")
-            : Say("Keine Maus verbunden.", "No mouse connected.")));
+        var state = _mouse?.State;
+        _mouseDrawerHost!.Children.Add(MouseHint(state is not { Found: true } ? Say("Keine Maus verbunden.", "No mouse connected.")
+            : state.Answering || state.Loading ? Say("Wird gelesen, sobald die Hand von der Maus ist …", "Read as soon as the hand is off the mouse …")
+            : Say("Die Maus schläft – kurz bewegen, dann wird gelesen.", "The mouse is asleep – move it briefly and it is read.")));
     }
 
     private TextBlock MouseHint(string text)
