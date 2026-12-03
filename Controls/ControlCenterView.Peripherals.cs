@@ -311,7 +311,7 @@ public partial class ControlCenterView
                 VerticalAlignment = VerticalAlignment.Center };
             int at = stage;
             var slider = MouseSlider(dpi.Dpi(stage), X11Protocol.MinDpi, X11Protocol.MaxDpi, logarithmic: true,
-                snap: v => X11Protocol.SnapDpi((int)Math.Round(v)), step: DpiStep,
+                snap: v => X11Protocol.SnapDpi((int)Math.Round(v)),
                 format: v => v.ToString("N0", Loc.GetCulture()), commit: v => MouseChange(m => m.SetDpiAsync(at, (int)v)), enabled: state.CanWrite);
             var label = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, SchoolText(Say($"Stufe {Ordinal(dpi, stage)}", $"Stage {Ordinal(dpi, stage)}"), 13, CompactInk) } };
             MouseRow(label, slider);
@@ -324,12 +324,6 @@ public partial class ControlCenterView
         static int Ordinal(X11DpiSettings dpi, int stage) => dpi.ActiveStages.ToList().IndexOf(stage) + 1;
     }
 
-    /// <summary>One wheel step: 50 DPI up to 10 000, 100 above (where the sensor's steps are 100).</summary>
-    internal static double DpiStep(double dpi, bool up)
-    {
-        int step = dpi > 10000 || (dpi >= 10000 && up) ? 100 : 50;
-        return X11Protocol.SnapDpi((int)dpi + (up ? step : -step));
-    }
 
     private static readonly (string De, string En, X11ButtonAction Action)[] MouseButtonChoices =
     [
@@ -466,7 +460,7 @@ public partial class ControlCenterView
         LockUnless(swatches, state.CanWrite);
         MouseRow(Say("Farbe", "Colour"), swatches);
         MouseRow(Say("Helligkeit", "Brightness"), MouseSlider(light.Brightness, 1, 8, logarithmic: false, snap: Math.Round,
-            step: (v, up) => v + (up ? 1 : -1), format: v => $"{v:0}", commit: v => MouseChange(m => m.SetBrightnessAsync((int)v)), enabled: state.CanWrite));
+            format: v => $"{v:0}", commit: v => MouseChange(m => m.SetBrightnessAsync((int)v)), enabled: state.CanWrite));
         var speeds = Segmented(["1", "2", "3", "4", "5"], Math.Clamp(light.Speed - 1, 0, 4), index => MouseChange(m => m.SetLightSpeedAsync(index + 1))).Root;
         LockUnless(speeds, state.CanWrite);
         MouseRow(Say("Tempo", "Speed"), speeds);
@@ -476,13 +470,13 @@ public partial class ControlCenterView
     {
         if (state.Lighting is not { } light) { MouseEmpty(); return; }
         MouseRow(Say("Schlafen nach", "Sleep after"), MouseSlider(light.SleepMinutes, .5, 30, logarithmic: false,
-            snap: v => Math.Round(v * 2) / 2, step: (v, up) => v + (up ? .5 : -.5), format: Minutes,
+            snap: v => Math.Round(v * 2) / 2, format: Minutes,
             commit: v => MouseChange(m => m.SetSleepAsync(v)), enabled: state.CanWrite));
         MouseRow(Say("Tiefschlaf nach", "Deep sleep after"), MouseSlider(light.DeepSleepMinutes, 1, 60, logarithmic: false,
-            snap: Math.Round, step: (v, up) => v + (up ? 1 : -1), format: Minutes,
+            snap: Math.Round, format: Minutes,
             commit: v => MouseChange(m => m.SetDeepSleepAsync((int)v)), enabled: state.CanWrite));
         MouseRow(Say("Tastenreaktion", "Key response"), MouseSlider(light.KeyResponseMs, 4, 50, logarithmic: false,
-            snap: v => Math.Round(v / 2) * 2, step: (v, up) => v + (up ? 2 : -2), format: v => $"{v:0} ms",
+            snap: v => Math.Round(v / 2) * 2, format: v => $"{v:0} ms",
             commit: v => MouseChange(m => m.SetKeyResponseAsync((int)v)), enabled: state.CanWrite));
         _mouseDrawerHost!.Children.Add(MouseHint(Say("Kürzere Tastenreaktion klickt schneller, kann aber doppelt auslösen.",
             "A shorter key response clicks faster but may double-click.")));
@@ -495,15 +489,15 @@ public partial class ControlCenterView
         if (_pointer == null) return;
         var values = _pointer.Read();
         MouseRow(Say("Zeigertempo", "Pointer speed"), MouseSlider(values.Speed, WindowsPointerSettings.MinSpeed, WindowsPointerSettings.MaxSpeed,
-            logarithmic: false, snap: Math.Round, step: (v, up) => v + (up ? 1 : -1), format: v => $"{v:0}",
+            logarithmic: false, snap: Math.Round, format: v => $"{v:0}",
             commit: v => PointerChange(p => p.SetSpeed((int)v)), enabled: true));
         MouseSwitchRow(Say("Zeigerbeschleunigung", "Pointer precision"), Say("„Zeigerbeschleunigung verbessern“ von Windows", "Windows' \"Enhance pointer precision\""),
             values.Acceleration, true, on => PointerChange(p => p.SetAcceleration(on)));
         MouseRow(Say("Scrollzeilen", "Scroll lines"), MouseSlider(values.ScrollLines, WindowsPointerSettings.MinScrollLines, WindowsPointerSettings.MaxScrollLines,
-            logarithmic: false, snap: Math.Round, step: (v, up) => v + (up ? 1 : -1), format: v => $"{v:0}",
+            logarithmic: false, snap: Math.Round, format: v => $"{v:0}",
             commit: v => PointerChange(p => p.SetScrollLines((int)v)), enabled: true));
         MouseRow(Say("Doppelklick", "Double click"), MouseSlider(values.DoubleClickMs, WindowsPointerSettings.MinDoubleClickMs, WindowsPointerSettings.MaxDoubleClickMs,
-            logarithmic: false, snap: v => Math.Round(v / 10) * 10, step: (v, up) => v + (up ? 10 : -10), format: v => $"{v:0} ms",
+            logarithmic: false, snap: v => Math.Round(v / 10) * 10, format: v => $"{v:0} ms",
             commit: v => PointerChange(p => p.SetDoubleClickMs((int)v)), enabled: true));
         MouseSwitchRow(Say("Tasten tauschen", "Swap buttons"), Say("Rechte Taste als Hauptklick", "Right button as the main click"),
             values.SwapButtons, true, on => PointerChange(p => p.SetSwapButtons(on)));
@@ -611,13 +605,14 @@ public partial class ControlCenterView
     }
 
     /// <summary>
-    /// A level to drag, scroll or click: it follows the pointer at once but goes to the mouse (or Windows) only when
-    /// let go, or a moment after the last wheel step, so a drag is one change and not dozens.
+    /// A level to drag: it follows the pointer at once but goes to the mouse (or Windows) only when let go, and only
+    /// when it changed, so a drag is one change and not dozens. The wheel does not touch it (scrolling the drawer over
+    /// a slider must never change a sensitivity), and a drag the window takes away goes back to where it started.
     /// </summary>
     private FrameworkElement MouseSlider(double value, double min, double max, bool logarithmic, Func<double, double> snap,
-        Func<double, bool, double> step, Func<double, string> format, Action<double> commit, bool enabled)
+        Func<double, string> format, Action<double> commit, bool enabled)
     {
-        double current = Math.Clamp(value, min, max);
+        double current = Math.Clamp(value, min, max), start = current;
         bool dragging = false;
         var fill = new Border { Background = MouseFillBrush, HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
         var text = SchoolText("", 12.5, CompactInk, FontWeights.SemiBold);
@@ -627,16 +622,9 @@ public partial class ControlCenterView
         Typography.SetNumeralAlignment(text, FontNumeralAlignment.Tabular);
         var track = new Grid
         {
-            Width = MouseSliderWidth, Height = MouseSliderHeight, Background = Frozen("#12FFFFFF"), Cursor = Cursors.SizeWE,
+            Width = MouseSliderWidth, Height = MouseSliderHeight, Background = Frozen("#12FFFFFF"), Cursor = Cursors.Hand,
             Clip = new RectangleGeometry(new Rect(0, 0, MouseSliderWidth, MouseSliderHeight), 7, 7),
             Children = { fill, text, new Border { BorderBrush = Frozen("#33FFFFFF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), IsHitTestVisible = false } }
-        };
-        var wheelCommit = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-        wheelCommit.Tick += (_, _) =>
-        {
-            wheelCommit.Stop();
-            _mouseSliding = Math.Max(0, _mouseSliding - 1);
-            commit(current);
         };
 
         double ToPosition(double v) => logarithmic ? Math.Log(v / min) / Math.Log(max / min) : (v - min) / (max - min);
@@ -655,10 +643,19 @@ public partial class ControlCenterView
             LockUnless(track, false);
             return track;
         }
+        void End(bool keep)
+        {
+            if (!dragging) return;
+            dragging = false;
+            _mouseSliding = Math.Max(0, _mouseSliding - 1);
+            if (!keep) Show(start);
+            else if (current != start) commit(current);
+        }
         track.MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
             dragging = true;
+            start = current;
             _mouseSliding++;
             track.CaptureMouse();
             Follow(e);
@@ -668,31 +665,11 @@ public partial class ControlCenterView
         {
             if (!dragging) return;
             e.Handled = true;
-            // Releasing the capture ends the drag below: one change per drag, also when the capture is taken away.
+            End(keep: true);
             track.ReleaseMouseCapture();
         };
-        track.LostMouseCapture += (_, _) =>
-        {
-            if (!dragging) return;
-            dragging = false;
-            _mouseSliding = Math.Max(0, _mouseSliding - 1);
-            commit(current);
-        };
-        track.PreviewMouseWheel += (_, e) =>
-        {
-            e.Handled = true;
-            if (!wheelCommit.IsEnabled) _mouseSliding++;
-            Show(step(current, e.Delta > 0));
-            wheelCommit.Stop();
-            wheelCommit.Start();
-        };
-        track.IsVisibleChanged += (_, _) =>
-        {
-            if (track.IsVisible || !wheelCommit.IsEnabled) return;
-            wheelCommit.Stop();
-            _mouseSliding = Math.Max(0, _mouseSliding - 1);
-            commit(current);
-        };
+        // Capture taken away without letting go (the notch closed, another window): nothing is sent.
+        track.LostMouseCapture += (_, _) => End(keep: false);
         return track;
     }
 

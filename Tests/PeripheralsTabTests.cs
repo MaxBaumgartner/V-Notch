@@ -32,15 +32,6 @@ public sealed class PeripheralsTabTests
         Assert.Equal(visible, settings.VisibleNavTabs);
     }
 
-    [Fact]
-    public void WheelStepsFollowTheSensorsSteps()
-    {
-        Assert.Equal(1650, ControlCenterView.DpiStep(1600, up: true));
-        Assert.Equal(10100, ControlCenterView.DpiStep(10000, up: true));
-        Assert.Equal(10000, ControlCenterView.DpiStep(10100, up: false));
-        Assert.Equal(50, ControlCenterView.DpiStep(50, up: false));
-        Assert.Equal(18000, ControlCenterView.DpiStep(18000, up: true));
-    }
 
     [Fact]
     public void TheFaceShowsTheStagesAndTheDrawerEverySetting() => SharedStaTestRunner.RunAsync(async ct =>
