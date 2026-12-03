@@ -77,7 +77,9 @@ public sealed class PeripheralsTabTests
                          ("Buttons", ["Left", "Left click", "Side front", "Forward", "Side rear", "Back"]),
                          ("Light", ["Effect", "Static", "Colour", "Brightness", "8", "Speed", "Show DPI change", "Blink", "Glow"]),
                          ("Power", ["Sleep after", "30 s", "Deep sleep after", "10 min", "Key response", "8 ms"]),
-                         ("Windows", ["Pointer speed", "10", "Pointer precision", "Scroll lines", "3", "Double click", "500 ms", "Swap buttons"])
+                         ("Windows", ["Pointer speed", "10", "Pointer precision", "Scroll lines", "3", "Double click", "500 ms", "Swap buttons"]),
+                         ("Sens", ["Game", "Valorant", "In-game sens", "1,600 (the mouse's current stage)", "eDPI", "640", "360° turn", "20.4 cm",
+                             "Same feel in", "CS2 1.273  ·  Apex 1.273  ·  Overwatch 2 4.242"])
                      })
             {
                 SetField(view, "_mousePage", Enum.Parse(Field(view, "_mousePage").GetType(), page));

@@ -203,6 +203,33 @@ public sealed class X11MouseTests
     }
 
     [Fact]
+    public async Task ListeningOpensTheReceiverWithoutSendingAndFindsItAgain()
+    {
+        var first = new FakeX11Link();
+        var second = new FakeX11Link();
+        var links = new Queue<FakeX11Link>([first, second]);
+        using var mouse = new X11Mouse(() => links.Count > 0 ? links.Dequeue() : null, _ => Task.CompletedTask);
+        var reports = new List<(int, byte)>();
+        mouse.BatteryReported += (percent, status) => reports.Add((percent, status));
+
+        await mouse.ListenAsync();
+        Assert.True(mouse.State.Found);
+        Assert.Empty(first.Sent);
+        first.Raise(0x03, 0x55, 0x40, 0x01, 42);
+        Assert.Equal(new[] { (42, (byte)0x01) }, reports);
+
+        // Unplugged and back: the dead link is let go and the receiver opened again.
+        await mouse.ListenAsync();
+        Assert.Single(links);
+        first.Alive = false;
+        await mouse.ListenAsync();
+        Assert.Empty(links);
+        second.Raise(0x03, 0x55, 0x40, 0x03, 43);
+        Assert.Equal((43, (byte)0x03), reports[^1]);
+        Assert.Empty(second.Sent);
+    }
+
+    [Fact]
     public async Task TheMouseTellsItsBatteryAndStageOnItsOwn()
     {
         var link = new FakeX11Link();
@@ -251,6 +278,7 @@ internal sealed class FakeX11Link : IX11Link
     public int StaleReplies { get; init; }
 
     public bool Wired { get; init; }
+    public bool Alive { get; set; } = true;
     public bool Asleep { get; set; }
     public bool Silent { get; set; }
     public byte? Refuse { get; set; }

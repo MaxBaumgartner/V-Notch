@@ -32,7 +32,7 @@ public partial class ControlCenterView
     private static readonly Brush MouseFillBrush = Frozen("#6E9C8CF2");
     private const double MouseSliderWidth = 300, MouseSliderHeight = 24, MouseLabelWidth = 128;
 
-    private enum MousePage { Dpi, Buttons, Light, Power, Windows }
+    private enum MousePage { Dpi, Buttons, Light, Power, Windows, Sens }
 
     private enum PeripheralSection { Mouse, Keyboard }
 
@@ -132,7 +132,6 @@ public partial class ControlCenterView
         _keyboardNameList = null;
         _mouseTimer?.Stop();
         _mouseOpenButton = 0;
-        _ = _mouse.CloseAsync();
     }
 
     /// <summary>What the face and the drawer's page show, read from the mouse if not read yet.</summary>
@@ -334,14 +333,17 @@ public partial class ControlCenterView
         _mouseStagesSlot.Child = segment;
     }
 
-    private string MouseDrawerKey(X11State state) => string.Join("|", Loc.CurrentLanguage, _mousePage, _mouseOpenButton, _mouseOpenStage,
+    // The sensitivity page is rebuilt only for what it shows, so typing in it is never interrupted by a rebuild.
+    private string MouseDrawerKey(X11State state) => _mousePage == MousePage.Sens
+        ? string.Join("|", Loc.CurrentLanguage, _mousePage, _sensGame, SensDpi(state))
+        : string.Join("|", Loc.CurrentLanguage, _mousePage, _mouseOpenButton, _mouseOpenStage,
         state.CanWrite, state.Answering, state.Loading, _laptopKeyboardRead, _laptopKeyboard,
         state.ButtonsEditable, state.Dpi?.ToReport() is { } d ? Convert.ToHexString(d) : "", state.Lighting?.ToReport() is { } l ? Convert.ToHexString(l) : "",
         state.Polling?.Rate, state.Buttons?.ToReport() is { } b ? Convert.ToHexString(b) : "", _pointer?.Read());
 
     private StackPanel ComposeMouseDrawer()
     {
-        var pages = new[] { "DPI", Say("Tasten", "Buttons"), Say("Licht", "Light"), Say("Energie", "Power"), "Windows" };
+        var pages = new[] { "DPI", Say("Tasten", "Buttons"), Say("Licht", "Light"), Say("Energie", "Power"), "Windows", "Sens" };
         var tabs = Segmented(pages, (int)_mousePage, index =>
         {
             _mousePage = (MousePage)index;
@@ -368,6 +370,7 @@ public partial class ControlCenterView
             case MousePage.Light: FillMouseLight(state); break;
             case MousePage.Power: FillMousePower(state); break;
             case MousePage.Windows: FillPointerPage(); break;
+            case MousePage.Sens: FillSensPage(state); break;
         }
     }
 
@@ -617,6 +620,72 @@ public partial class ControlCenterView
             "A shorter key response clicks faster but may double-click.")));
 
         static string Minutes(double v) => v < 1 ? "30 s" : v.ToString(v % 1 == 0 ? "0" : "0.0", Loc.GetCulture()) + " min";
+    }
+
+    private int _sensGame;
+    private readonly Dictionary<string, string> _sensText = new(StringComparer.Ordinal);
+
+    /// <summary>The DPI the calculator works with: the mouse's current stage, or 800 while nothing is read.</summary>
+    private static int SensDpi(X11State state) =>
+        state.Dpi is { } dpi && dpi.ActiveStages.Contains(dpi.CurrentStage) ? dpi.Dpi(dpi.CurrentStage) : 800;
+
+    /// <summary>
+    /// The sensitivity calculator: eDPI and the distance for a full turn at the mouse's current DPI, and the
+    /// sensitivity that feels the same in the other games. Only arithmetic: nothing goes to the mouse or a game.
+    /// </summary>
+    private void FillSensPage(X11State state)
+    {
+        var game = SensMath.Games[Math.Clamp(_sensGame, 0, SensMath.Games.Count - 1)];
+        int dpi = SensDpi(state);
+        var culture = Loc.GetCulture();
+        var games = Segmented(SensMath.Games.Select(g => g.Name).ToList(), SensMath.Games.ToList().IndexOf(game), index =>
+        {
+            _sensGame = index;
+            _mouseDrawerKey = "";
+            BuildMouse();
+        }).Root;
+        MouseRow(Say("Spiel", "Game"), games);
+
+        var box = new TextBox
+        {
+            Text = _sensText.GetValueOrDefault(game.Name) ?? game.TypicalSens.ToString(culture), Width = 110, FontSize = 14,
+            Background = Frozen("#171719"), Foreground = CompactInk, CaretBrush = CompactInk, BorderBrush = Frozen("#48484C"),
+            Padding = new Thickness(8, 3, 8, 3), MaxLength = 8
+        };
+        System.Windows.Automation.AutomationProperties.SetName(box, Say("Ingame-Sensitivität", "In-game sensitivity"));
+        box.PreviewMouseLeftButtonDown += (_, _) =>
+        {
+            KeyboardInputRequested?.Invoke(true);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (box.IsVisible) Keyboard.Focus(box); });
+        };
+        box.LostKeyboardFocus += (_, _) => KeyboardInputRequested?.Invoke(false);
+        MouseRow(Say("Ingame-Sens", "In-game sens"), box);
+        MouseRow("DPI", SchoolText(state.Dpi != null
+            ? Say($"{dpi.ToString("N0", culture)} (aktuelle Stufe der Maus)", $"{dpi.ToString("N0", culture)} (the mouse's current stage)")
+            : dpi.ToString("N0", culture), 13, CompactInk));
+        var edpi = SchoolText("", 13, CompactInk, FontWeights.SemiBold);
+        MouseRow("eDPI", edpi);
+        var turn = SchoolText("", 13, CompactInk, FontWeights.SemiBold);
+        MouseRow(Say("360°-Drehung", "360° turn"), turn);
+        var others = SchoolText("", 12.5, LinkInk);
+        others.TextWrapping = TextWrapping.Wrap;
+        MouseRow(Say("Gleich in", "Same feel in"), others);
+
+        void Show()
+        {
+            if (!SensMath.TryParse(box.Text, out double sens))
+            {
+                edpi.Text = turn.Text = "–";
+                others.Text = "";
+                return;
+            }
+            _sensText[game.Name] = box.Text;
+            edpi.Text = SensMath.Edpi(dpi, sens).ToString("N0", culture);
+            turn.Text = SensMath.CmPer360(dpi, sens, game.Yaw).ToString("0.0", culture) + " cm";
+            others.Text = string.Join("  ·  ", SensMath.Games.Where(g => g != game).Select(g => $"{g.Name} {SensMath.Convert(sens, game, g).ToString("0.###", culture)}"));
+        }
+        box.TextChanged += (_, _) => Show();
+        Show();
     }
 
     private void FillPointerPage()

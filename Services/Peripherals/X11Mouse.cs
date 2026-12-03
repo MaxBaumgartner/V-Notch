@@ -9,6 +9,8 @@ internal interface IX11Link : IDisposable
 {
     /// <summary>On the cable instead of the 2.4 GHz receiver (another product ID; V-Notch then only reads).</summary>
     bool Wired { get; }
+    /// <summary>Still reading the mouse's own reports (false once the receiver is gone).</summary>
+    bool Alive { get; }
     bool Send(byte[] report);
     byte[]? Get(byte reportId);
     event Action<byte[]>? Received;
@@ -21,6 +23,7 @@ internal sealed class X11HidLink : IX11Link
     private readonly int _featureLength;
     private readonly FileStream? _events;
     private readonly CancellationTokenSource _stop = new();
+    private volatile bool _eventsEnded;
 
     private X11HidLink(SafeFileHandle command, HidCollectionInfo commandInfo, HidCollectionInfo? eventsInfo)
     {
@@ -39,6 +42,7 @@ internal sealed class X11HidLink : IX11Link
     }
 
     public bool Wired { get; }
+    public bool Alive => _events != null && !_eventsEnded;
     public event Action<byte[]>? Received;
 
     /// <summary>The first X11 found, or null when no receiver or cable is plugged in.</summary>
@@ -81,9 +85,14 @@ internal sealed class X11HidLink : IX11Link
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
             {
+                _eventsEnded = true;
                 return;
             }
-            if (read <= 0) return;
+            if (read <= 0)
+            {
+                _eventsEnded = true;
+                return;
+            }
             Received?.Invoke(buffer.AsSpan(0, read).ToArray());
         }
     }
@@ -178,6 +187,31 @@ internal sealed class X11Mouse : IDisposable
     /// <summary>Raised on a background thread after <see cref="State"/> changed.</summary>
     public event Action? Changed;
 
+    /// <summary>Raised on a background thread for each battery report: percent and status (1 battery, 2 full, 3 charging).</summary>
+    public event Action<int, byte>? BatteryReported;
+
+    /// <summary>
+    /// Keeps the receiver open to hear the mouse's own reports (battery, DPI stage) while the tab is out of sight:
+    /// opens it when it is not open (or was unplugged), and sends nothing.
+    /// </summary>
+    public Task ListenAsync() => RunAsync(() =>
+    {
+        if (_link is { Alive: false }) CloseLink();
+        var link = EnsureLink();
+        if (link == null)
+        {
+            if (State.Found)
+            {
+                _readAt.Clear();
+                _profile = null;
+                Update(_ => X11State.Unknown);
+            }
+            return Task.FromResult(false);
+        }
+        if (!State.Found || State.Wired != link.Wired) Update(s => s with { Found = true, Wired = link.Wired });
+        return Task.FromResult(true);
+    }, false);
+
     public X11State State
     {
         get { lock (_sync) return _state; }
@@ -214,8 +248,9 @@ internal sealed class X11Mouse : IDisposable
             if (!answered) break;
         }
         Update(s => s with { Loading = false, Answering = answered });
-        // Nothing answered: the receiver may be gone or the mouse switched mode; look it up again next time.
-        if (!answered) CloseLink();
+        // Nothing answered and the receiver gone: look it up again next time. A sleeping mouse keeps its receiver open,
+        // so its battery reports are still heard.
+        if (!answered && !link.Alive) CloseLink();
         return true;
     }, false);
 
@@ -394,6 +429,7 @@ internal sealed class X11Mouse : IDisposable
                 break;
             case X11EventKind.Battery when message.B <= 100:
                 Update(s => s with { Battery = message.B, Charging = message.A == 0x03 });
+                BatteryReported?.Invoke(message.B, message.A);
                 break;
             case X11EventKind.DpiStage:
                 Update(s => s.Dpi is { } dpi && dpi.ActiveStages.Contains(message.A) ? s with { Dpi = dpi.WithCurrentStage(message.A) } : s);
