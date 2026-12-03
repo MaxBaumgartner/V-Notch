@@ -46,7 +46,7 @@ public sealed class PeripheralsTabTests
         var view = new ControlCenterView { Page = ControlCenterPage.Peripherals };
         var laptop = new LaptopStatus("balanced", false, null, null, null, true, 1, "#FF0000");
         string? sentColour = null;
-        view.AttachPeripherals(mouse, pointer, () => laptop, _ => true, colour => { sentColour = colour; return true; });
+        view.AttachPeripherals(mouse, pointer, () => laptop, _ => true, colour => { sentColour = colour; return true; }, () => ["Some Keyboard"]);
         var window = new BackgroundWindow { Width = 584, Height = 700, Left = -20000, Top = -20000, WindowStyle = WindowStyle.None,
             Content = new Grid { Background = Brushes.Black, Children = { view } } };
         try
@@ -99,7 +99,8 @@ public sealed class PeripheralsTabTests
             var keyboardFace = (StackPanel)Field(view, "_keyboardFacePanel");
             Assert.Equal((Visibility.Visible, Visibility.Collapsed), (keyboardFace.Visibility, ((StackPanel)Field(view, "_mouseFacePanel")).Visibility));
             var keyboardTexts = Descendants<TextBlock>(keyboardFace).Select(t => t.Text).ToList();
-            foreach (string text in new[] { "Repeat delay", "500 ms", "Repeat rate", "30 /s", "Laptop keyboard", "Backlight", "Colour" })
+            foreach (string text in new[] { "Some Keyboard  ·  Laptop keyboard", "Repeat delay", "500 ms", "Repeat rate", "30 /s", "5× Shift", "opens Sticky Keys",
+                         "Shift held 8 s", "Num Lock 5 s", "Laptop keyboard", "Backlight", "Colour" })
                 Assert.Contains(text, keyboardTexts);
             Assert.Equal(0, view.DrawerHeight);
             Invoke(view, "ShowPeripheralSection", Enum.Parse(Field(view, "_peripheralSection").GetType(), "Mouse"));
@@ -149,5 +150,11 @@ public sealed class PeripheralsTabTests
         public void SetSwapButtons(bool swap) => _values = _values with { SwapButtons = swap };
         public void SetKeyDelay(int delay) => _values = _values with { KeyDelay = delay };
         public void SetKeyRate(int rate) => _values = _values with { KeyRate = rate };
+        public void SetShortcut(AccessShortcut shortcut, bool on) => _values = shortcut switch
+        {
+            AccessShortcut.StickyKeys => _values with { StickyKeysShortcut = on },
+            AccessShortcut.FilterKeys => _values with { FilterKeysShortcut = on },
+            _ => _values with { ToggleKeysShortcut = on }
+        };
     }
 }

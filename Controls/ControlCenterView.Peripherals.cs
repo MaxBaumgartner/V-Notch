@@ -66,11 +66,14 @@ public partial class ControlCenterView
     private Func<string, bool> _laptopColour = LaptopControl.SetKeyboardColor;
     private LaptopStatus? _laptopKeyboard;
     private int _laptopKeyboardRead;
+    private Func<IReadOnlyList<string>> _keyboardNames = () => HidDevices.KeyboardNames([X11Protocol.VendorId]);
+    private IReadOnlyList<string>? _keyboardNameList;
     private int _mouseOpenStage;
 
     internal void AttachPeripherals(X11Mouse mouse, IPointerSettings pointer, Func<LaptopStatus?>? laptopRead = null,
-        Func<bool, bool>? laptopLight = null, Func<string, bool>? laptopColour = null)
+        Func<bool, bool>? laptopLight = null, Func<string, bool>? laptopColour = null, Func<IReadOnlyList<string>>? keyboardNames = null)
     {
+        if (keyboardNames != null) _keyboardNames = keyboardNames;
         if (laptopRead != null) _laptopRead = laptopRead;
         if (laptopLight != null) _laptopLight = laptopLight;
         if (laptopColour != null) _laptopColour = laptopColour;
@@ -126,6 +129,7 @@ public partial class ControlCenterView
         _mouseSliding = 0;
         _mouseOpenStage = 0;
         _laptopKeyboardRead = 0;
+        _keyboardNameList = null;
         _mouseTimer?.Stop();
         _mouseOpenButton = 0;
         _ = _mouse.CloseAsync();
@@ -635,21 +639,42 @@ public partial class ControlCenterView
     }
 
     /// <summary>
-    /// Windows' key repeat and the laptop keyboard's light (through the OMEN helper). An external keyboard's own light
-    /// and keys need its maker's program: V-Notch sends nothing to keyboards whose protocol it does not know.
+    /// The keyboard face: which keyboards are there, Windows' key repeat, the Windows shortcuts a held key can set off
+    /// in a game, and the laptop keyboard's light where the OMEN helper reports one. Nothing goes to an external
+    /// keyboard: its light and keys need a protocol V-Notch does not know (its maker's program sets them).
     /// </summary>
     private void FillKeyboardPage()
     {
         if (_pointer == null) return;
         var values = _pointer.Read();
+        if (_laptopKeyboardRead == 0) ReadLaptopKeyboard();
+        _keyboardNameList ??= _keyboardNames();
+        var connected = _keyboardNameList.ToList();
+        if (_laptopKeyboard != null) connected.Add(Say("Laptop-Tastatur", "Laptop keyboard"));
+        var heading = SchoolText(connected.Count > 0 ? string.Join("  ·  ", connected) : Say("Keine Tastatur erkannt", "No keyboard found"), 12);
+        heading.Margin = new Thickness(0, 0, 0, 10);
+        heading.TextTrimming = TextTrimming.CharacterEllipsis;
+        _mouseRows.Children.Add(heading);
+
         var delay = Segmented(["250 ms", "500 ms", "750 ms", "1 s"], Math.Clamp(values.KeyDelay, 0, WindowsPointerSettings.MaxKeyDelay),
             index => PointerChange(p => p.SetKeyDelay(index))).Root;
         MouseRow(Say("Verzögerung", "Repeat delay"), delay);
         MouseRow(Say("Wiederholrate", "Repeat rate"), MouseSlider(values.KeyRate, 0, WindowsPointerSettings.MaxKeyRate, logarithmic: false,
             snap: Math.Round, format: v => $"{2.5 + v * 27.5 / WindowsPointerSettings.MaxKeyRate:0} /s",
             commit: v => PointerChange(p => p.SetKeyRate((int)v)), enabled: true));
+        _mouseRows.Children.Add(MouseHint(Say("Eine gedrückte Taste wartet so lange, bis sie sich wiederholt (aaaa…), und wiederholt sich dann so oft pro Sekunde.",
+            "A held key waits this long before it repeats (aaaa…), then repeats this often per second.")));
 
-        if (_laptopKeyboardRead == 0) ReadLaptopKeyboard();
+        var shortcuts = SchoolText(Say("Windows-Kurzbefehle, die im Spiel stören", "Windows shortcuts that get in the way in games"), 13, CompactInk, FontWeights.SemiBold);
+        shortcuts.Margin = new Thickness(0, 10, 0, 6);
+        _mouseRows.Children.Add(shortcuts);
+        MouseSwitchRow(Say("5× Umschalt", "5× Shift"), Say("öffnet die Einrastfunktion", "opens Sticky Keys"), values.StickyKeysShortcut, true,
+            on => PointerChange(p => p.SetShortcut(AccessShortcut.StickyKeys, on)));
+        MouseSwitchRow(Say("Umschalt 8 s", "Shift held 8 s"), Say("öffnet die Anschlagverzögerung", "opens Filter Keys"), values.FilterKeysShortcut, true,
+            on => PointerChange(p => p.SetShortcut(AccessShortcut.FilterKeys, on)));
+        MouseSwitchRow(Say("Num 5 s", "Num Lock 5 s"), Say("schaltet die Statustöne ein", "turns on Toggle Keys tones"), values.ToggleKeysShortcut, true,
+            on => PointerChange(p => p.SetShortcut(AccessShortcut.ToggleKeys, on)));
+
         if (_laptopKeyboard is { KeyboardLight: { } on } laptop)
         {
             MouseSwitchRow(Say("Laptop-Tastatur", "Laptop keyboard"), Say("Beleuchtung", "Backlight"), on, true,
@@ -661,11 +686,11 @@ public partial class ControlCenterView
                     LaptopKeyboardChange(() => _laptopColour($"#{colour.R:X2}{colour.G:X2}{colour.B:X2}"))));
             }
         }
-        else if (_laptopKeyboardRead == 2)
-            _mouseRows.Children.Add(MouseHint(Say("Das Licht der Laptop-Tastatur geht über den OMEN-Helfer; er antwortet gerade nicht.",
-                "The laptop keyboard's light goes through the OMEN helper; it does not answer right now.")));
-        _mouseRows.Children.Add(MouseHint(Say("Licht und Tasten einer externen Tastatur stellt deren eigenes Programm ein.",
-            "An external keyboard's light and keys are set in its own program.")));
+        else if (_laptopKeyboard != null)
+            _mouseRows.Children.Add(MouseHint(Say("Das Licht der Laptop-Tastatur lässt sich hier nicht stellen: das BIOS meldet keins (nur die Fn-Taste).",
+                "The laptop keyboard's light cannot be set here: the BIOS reports none (only the Fn key).")));
+        _mouseRows.Children.Add(MouseHint(Say("Licht und Tasten einer externen Tastatur stellt deren eigenes Programm ein; V-Notch sendet nichts an Tastaturen, deren Protokoll es nicht kennt.",
+            "An external keyboard's light and keys are set in its own program; V-Notch sends nothing to keyboards whose protocol it does not know.")));
     }
 
     private async void ReadLaptopKeyboard()

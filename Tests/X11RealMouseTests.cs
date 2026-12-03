@@ -22,6 +22,14 @@ public sealed class RealX11FactAttribute : FactAttribute
 public sealed class X11RealMouseTests(ITestOutputHelper output)
 {
     [RealX11Fact]
+    public void KeyboardsAreListedByTheirOwnNames()
+    {
+        var names = HidDevices.KeyboardNames([X11Protocol.VendorId]);
+        output.WriteLine("keyboards: " + string.Join(" | ", names));
+        Assert.All(names, name => Assert.False(string.IsNullOrWhiteSpace(name)));
+    }
+
+    [RealX11Fact]
     public async Task TheRealMouseReadsLikeTheOfficialAppShowsIt()
     {
         using var mouse = new X11Mouse();

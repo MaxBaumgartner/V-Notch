@@ -5,8 +5,14 @@ namespace VNotch.Services.Peripherals;
 /// <summary>Windows' own mouse settings, as Settings › Bluetooth &amp; devices › Mouse holds them, and the keyboard's.</summary>
 /// <param name="KeyDelay">Delay before a held key repeats: 0 (about 250 ms) to 3 (about 1 s).</param>
 /// <param name="KeyRate">How fast a held key repeats: 0 (about 2.5 per second) to 31 (about 30).</param>
+/// <param name="StickyKeysShortcut">Shift pressed five times turns on Sticky Keys (Windows asks first).</param>
+/// <param name="FilterKeysShortcut">Right Shift held for eight seconds turns on Filter Keys.</param>
+/// <param name="ToggleKeysShortcut">Num Lock held for five seconds turns on the Toggle Keys tones.</param>
 internal sealed record PointerValues(int Speed, bool Acceleration, int ScrollLines, int DoubleClickMs, bool SwapButtons,
-    int KeyDelay = 1, int KeyRate = 31);
+    int KeyDelay = 1, int KeyRate = 31, bool StickyKeysShortcut = true, bool FilterKeysShortcut = true, bool ToggleKeysShortcut = true);
+
+/// <summary>Windows' accessibility shortcuts that a held or repeated key can set off in the middle of a game.</summary>
+internal enum AccessShortcut { StickyKeys, FilterKeys, ToggleKeys }
 
 internal interface IPointerSettings
 {
@@ -18,6 +24,7 @@ internal interface IPointerSettings
     void SetSwapButtons(bool swap);
     void SetKeyDelay(int delay);
     void SetKeyRate(int rate);
+    void SetShortcut(AccessShortcut shortcut, bool on);
 }
 
 /// <summary>
@@ -30,6 +37,10 @@ internal sealed partial class WindowsPointerSettings : IPointerSettings
 
     public const int MaxKeyDelay = 3, MaxKeyRate = 31;
     private const uint SpiGetKeyboardSpeed = 0x000A, SpiSetKeyboardSpeed = 0x000B, SpiGetKeyboardDelay = 0x0016, SpiSetKeyboardDelay = 0x0017;
+    private const uint SpiGetFilterKeys = 0x0032, SpiSetFilterKeys = 0x0033, SpiGetToggleKeys = 0x0034, SpiSetToggleKeys = 0x0035,
+        SpiGetStickyKeys = 0x003A, SpiSetStickyKeys = 0x003B;
+    // SKF_HOTKEYACTIVE, FKF_HOTKEYACTIVE and TKF_HOTKEYACTIVE share the bit.
+    private const uint HotkeyActive = 0x00000004;
     private const uint SpiGetMouse = 0x0003, SpiSetMouse = 0x0004, SpiSetDoubleClickTime = 0x0020, SpiSetMouseButtonSwap = 0x0021,
         SpiGetWheelScrollLines = 0x0068, SpiSetWheelScrollLines = 0x0069, SpiGetMouseSpeed = 0x0070, SpiSetMouseSpeed = 0x0071;
     private const uint SpifUpdateIniFileAndSendChange = 0x01 | 0x02;
@@ -49,7 +60,55 @@ internal sealed partial class WindowsPointerSettings : IPointerSettings
         SystemParametersInfoW(SpiGetKeyboardDelay, 0, (IntPtr)(&delay), 0);
         SystemParametersInfoW(SpiGetKeyboardSpeed, 0, (IntPtr)(&rate), 0);
         return new PointerValues(Math.Clamp(speed, MinSpeed, MaxSpeed), acceleration, Math.Max(MinScrollLines, scroll),
-            (int)GetDoubleClickTime(), GetSystemMetrics(SmSwapButton) != 0, Math.Clamp(delay, 0, MaxKeyDelay), Math.Clamp(rate, 0, MaxKeyRate));
+            (int)GetDoubleClickTime(), GetSystemMetrics(SmSwapButton) != 0, Math.Clamp(delay, 0, MaxKeyDelay), Math.Clamp(rate, 0, MaxKeyRate),
+            ShortcutOn(AccessShortcut.StickyKeys), ShortcutOn(AccessShortcut.FilterKeys), ShortcutOn(AccessShortcut.ToggleKeys));
+    }
+
+    /// <summary>Only the shortcut's bit changes; whether the feature itself is on and its other options stay.</summary>
+    public unsafe void SetShortcut(AccessShortcut shortcut, bool on)
+    {
+        if (shortcut == AccessShortcut.FilterKeys)
+        {
+            var filter = new FilterKeysInfo { Size = (uint)sizeof(FilterKeysInfo) };
+            if (!SystemParametersInfoW(SpiGetFilterKeys, filter.Size, (IntPtr)(&filter), 0)) return;
+            filter.Flags = on ? filter.Flags | HotkeyActive : filter.Flags & ~HotkeyActive;
+            SystemParametersInfoW(SpiSetFilterKeys, filter.Size, (IntPtr)(&filter), SpifUpdateIniFileAndSendChange);
+            return;
+        }
+        var (get, set) = shortcut == AccessShortcut.StickyKeys ? (SpiGetStickyKeys, SpiSetStickyKeys) : (SpiGetToggleKeys, SpiSetToggleKeys);
+        var keys = new FlagsInfo { Size = (uint)sizeof(FlagsInfo) };
+        if (!SystemParametersInfoW(get, keys.Size, (IntPtr)(&keys), 0)) return;
+        keys.Flags = on ? keys.Flags | HotkeyActive : keys.Flags & ~HotkeyActive;
+        SystemParametersInfoW(set, keys.Size, (IntPtr)(&keys), SpifUpdateIniFileAndSendChange);
+    }
+
+    private static unsafe bool ShortcutOn(AccessShortcut shortcut)
+    {
+        if (shortcut == AccessShortcut.FilterKeys)
+        {
+            var filter = new FilterKeysInfo { Size = (uint)sizeof(FilterKeysInfo) };
+            return !SystemParametersInfoW(SpiGetFilterKeys, filter.Size, (IntPtr)(&filter), 0) || (filter.Flags & HotkeyActive) != 0;
+        }
+        var keys = new FlagsInfo { Size = (uint)sizeof(FlagsInfo) };
+        uint get = shortcut == AccessShortcut.StickyKeys ? SpiGetStickyKeys : SpiGetToggleKeys;
+        return !SystemParametersInfoW(get, keys.Size, (IntPtr)(&keys), 0) || (keys.Flags & HotkeyActive) != 0;
+    }
+
+    /// <summary>STICKYKEYS and TOGGLEKEYS: a size and the flags.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FlagsInfo
+    {
+        public uint Size;
+        public uint Flags;
+    }
+
+    /// <summary>FILTERKEYS: size, flags and four timings that are left as they are.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FilterKeysInfo
+    {
+        public uint Size;
+        public uint Flags;
+        public uint WaitMs, DelayMs, RepeatMs, BounceMs;
     }
 
     public void SetKeyDelay(int delay) =>
