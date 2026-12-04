@@ -76,7 +76,7 @@ public sealed class NotchOpenTabSizeTests
                 }
             }
             AnimationConfig.SetReduceMotion(false);
-            Call(window, "ExpandNotch", null, null, NotchView.Compact);
+            Call(window, "ExpandNotch", null, view, NotchView.Compact);
             var (openingTarget, openingContentHeight) = await window.Dispatcher.InvokeAsync(
                 () => (Field<double>(window, "_shellOpenHeight"), page.Height + page.Margin.Top + page.Margin.Bottom), DispatcherPriority.Normal);
             await WaitForView(coordinator, view, ct);

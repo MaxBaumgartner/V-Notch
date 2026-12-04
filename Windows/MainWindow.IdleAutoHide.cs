@@ -88,7 +88,8 @@ public partial class MainWindow
         if (_compactPillArbiter.ActiveSlot != CompactPillSlot.None)
             return false;
 
-        if (_isCountdownRunning || IsCountdownCompletionVisualActive || IsAppNotificationBannerActive || RunningScriptJob != null)
+        if (_isCountdownRunning || IsCountdownCompletionVisualActive || IsAppNotificationBannerActive ||
+            RunningScriptJob != null || HasRunningOrchestraJob || (_orchestraData != null && _claudeLiveSession != null))
             return false;
 
         if (_idlePointerInRevealZone || NotchWrapper.IsMouseOver)

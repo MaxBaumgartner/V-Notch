@@ -16,7 +16,11 @@ internal static class ClaudeTranscript
     private const int MaxLinesTried = 8;
 
     /// <summary>The title given with /rename, else the one Claude Code made up; null while there is none.</summary>
-    public static string? ReadTitle(string transcriptPath)
+    public static string? ReadTitle(string transcriptPath) => ReadTail(transcriptPath, response: false);
+
+    public static string? ReadLastResponse(string transcriptPath) => ReadTail(transcriptPath, response: true);
+
+    private static string? ReadTail(string transcriptPath, bool response)
     {
         if (!transcriptPath.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return null;
         // Runs on every few hook events: a pooled buffer and a byte search keep the 256 KB tail off the large
@@ -29,7 +33,8 @@ internal static class ClaudeTranscript
             int length = (int)(stream.Length - start);
             stream.Seek(start, SeekOrigin.Begin);
             stream.ReadExactly(buffer, 0, length);
-            return FindTitle(buffer.AsSpan(0, length));
+            var tail = buffer.AsSpan(0, length);
+            return response ? FindLastResponse(tail) : FindTitle(tail);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -44,6 +49,27 @@ internal static class ClaudeTranscript
     /// <summary>The title from transcript bytes; only the few lines that carry a title are decoded.</summary>
     internal static string? FindTitle(ReadOnlySpan<byte> tail) =>
         LastValue(tail, "custom-title", "customTitle") ?? LastValue(tail, "ai-title", "aiTitle");
+
+    private static string? FindLastResponse(ReadOnlySpan<byte> tail)
+    {
+        ReadOnlySpan<byte> marker = "\"type\":\"assistant\""u8;
+        int end = tail.Length;
+        while (end > 0)
+        {
+            int at = tail[..end].LastIndexOf(marker);
+            if (at < 0) return null;
+            int start = tail[..at].LastIndexOf((byte)'\n') + 1;
+            int newline = tail[at..].IndexOf((byte)'\n');
+            end = start;
+            if (Parse(Encoding.UTF8.GetString(tail[start..(newline < 0 ? tail.Length : at + newline)])) is not { } entry ||
+                Text(entry, "type") != "assistant" || Flag(entry, "isSidechain") ||
+                (entry["message"] as JsonObject)?["content"] is not JsonArray parts) continue;
+            foreach (var part in parts.Reverse())
+                if (part is JsonObject block && Text(block, "type") == "text" && Text(block, "text") is { Length: > 0 } text)
+                    return text.Length <= 240 ? text : text[..240] + "…";
+        }
+        return null;
+    }
 
     private static string? LastValue(ReadOnlySpan<byte> tail, string type, string field)
     {

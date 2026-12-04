@@ -269,6 +269,7 @@ public partial class MainWindow : Window
             SchoolContent = SchoolContent,
             RobloxContent = RobloxContent,
             PeripheralsContent = PeripheralsContent,
+            OrchestraContent = OrchestraContent,
             AiUsageContent = AiUsageContent,
             IsSessionCurrent = sessionId => !_cleanedUp && sessionId == _transitionCoordinator.ActiveTransitionId
         });
@@ -366,7 +367,8 @@ public partial class MainWindow : Window
         _updateCheckTimer.Tick += UpdateCheckTimer_Tick;
 
         Func<bool> isTopmostSuspended = () => _isTrayMenuOpen || _isUpdateTooltipOpen ||
-            (_clipboardTrayView?.IsContextMenuOpen ?? false) || DateTime.UtcNow < _suspendTopmostUntilUtc;
+            (_clipboardTrayView?.IsContextMenuOpen ?? false) || IsOrchestraMenuOpen ||
+            DateTime.UtcNow < _suspendTopmostUntilUtc;
         _zOrderManager = new ZOrderManager(
             getHwnd: () => _hwnd,
             isEffectivelyVisible: () => IsEffectivelyNotchVisible,
@@ -453,7 +455,7 @@ public partial class MainWindow : Window
         _hoverCollapseTimer.Stop();
         if (_isGestureActive) return;
         if (IsScreenCaptureActive) return;
-        if (IsKeyboardFocusWithin) return;
+        if (IsKeyboardFocusWithin || IsOrchestraMenuOpen) return;
         _hoverCollapseTimer.Interval = TimeSpan.FromMilliseconds(_settings.HoverCollapseDelay);
 
         if (_isDebugViewLocked || _isSecondaryView || _spotlightMorphSessionActive || _spotlightMorphOwnsNotchVisibility) return;
@@ -510,7 +512,8 @@ public partial class MainWindow : Window
     }
 
     private bool CanStartViewTransition(NotchView target, string reason) =>
-        !_isGreetingActive && !(_isDebugViewLocked && target == NotchView.Compact);
+        !_isGreetingActive && !(_isDebugViewLocked && target == NotchView.Compact) &&
+        (target != NotchView.Orchestra || _orchestraData != null);
 
     private void SetCountdownKeyboardInput(bool enabled)
     {
@@ -913,8 +916,8 @@ public partial class MainWindow : Window
             FinalizePendingCameraPreviewTeardown();
         if (args.TargetView != VNotch.Models.NotchView.Compact && args.Reason != "CountdownCompletion" &&
             ((args.FromView != VNotch.Models.NotchView.Compact && args.FromView != args.TargetView) ||
-             args.TargetView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox or VNotch.Models.NotchView.Peripherals ||
-             args.FromView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox or VNotch.Models.NotchView.Peripherals))
+             args.TargetView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox or VNotch.Models.NotchView.Peripherals or VNotch.Models.NotchView.Orchestra ||
+             args.FromView is VNotch.Models.NotchView.Secondary or VNotch.Models.NotchView.Camera or VNotch.Models.NotchView.AiUsage or VNotch.Models.NotchView.Claude or VNotch.Models.NotchView.Pi or VNotch.Models.NotchView.School or VNotch.Models.NotchView.Roblox or VNotch.Models.NotchView.Peripherals or VNotch.Models.NotchView.Orchestra))
         {
             ExpandNotch(args.TransitionId, targetView: args.TargetView, fromView: args.FromView);
             return;
@@ -1756,8 +1759,8 @@ public partial class MainWindow : Window
             double islandTop = Math.Max(0, (GetCollapsedHeight() - 22) / 2.0);
             MusicCompactContent.VerticalAlignment = VerticalAlignment.Top;
             MusicCompactContent.Margin = islandMode ? new Thickness(12, islandTop, 12, 0) : new Thickness(8, 4, 8, 4);
-            // The Claude star sits exactly in the cover's slot.
-            if (ClaudeLive != null) ClaudeLive.Margin = MusicCompactContent.Margin;
+            // The Orchestra glyph sits in the cover's slot.
+            if (OrchestraLive != null) OrchestraLive.Margin = MusicCompactContent.Margin;
         }
 
         if (CompactHoverInfo != null)
@@ -1935,7 +1938,7 @@ public partial class MainWindow : Window
         _hoverCollapseTimer.Interval = TimeSpan.FromMilliseconds(_settings.HoverCollapseDelay);
         AnimateNotchHover(true);
         QueueHoverExpand();
-        OnNotchHoverForClaudePeek(entered: true);
+        OnNotchHoverForOrchestraPeek(entered: true);
         OnCodexJobHover(entered: true);
     }
 
@@ -1943,7 +1946,7 @@ public partial class MainWindow : Window
     {
         CancelUncapturedNotchDrag();
         if (_isGestureActive) return;
-        OnNotchHoverForClaudePeek(entered: false);
+        OnNotchHoverForOrchestraPeek(entered: false);
         OnCodexJobHover(entered: false);
         if (IsScreenCaptureActive)
         {

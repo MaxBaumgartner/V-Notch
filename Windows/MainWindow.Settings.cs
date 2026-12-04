@@ -228,7 +228,10 @@ public partial class MainWindow
     private void ApplyCoreBehaviorSettings(NotchSettings? oldSettings)
     {
         if (oldSettings == null || oldSettings.ShowCodexJobsInNotch != _settings.ShowCodexJobsInNotch)
+        {
             SyncCodexJobs();
+            if (_orchestraData is { } data) PresentOrchestra(data);
+        }
         if (oldSettings == null || oldSettings.ShowScriptJobsInNotch != _settings.ShowScriptJobsInNotch)
             ApplyScriptJobSetting();
         QuickLookBridge.Shared.SetEnabled(_settings.PreviewFilesWithQuickLook);

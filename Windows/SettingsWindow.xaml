@@ -1791,7 +1791,7 @@
                                         </Border>
 
                                         <Border Style="{StaticResource SettingRowBorder}">
-                                            <CheckBox x:Name="ShowCodexJobsInNotchCheck" Content="Show Codex jobs in the notch"
+                                            <CheckBox x:Name="ShowCodexJobsInNotchCheck" Content="Show worker jobs in the notch"
                                                       Checked="ShowNotchJobsCheck_Changed" Unchecked="ShowNotchJobsCheck_Changed"/>
                                         </Border>
 

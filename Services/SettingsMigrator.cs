@@ -42,7 +42,7 @@ public static partial class SettingsMigrator
         out int outLen);
 
 
-    public const int CurrentVersion = 21;
+    public const int CurrentVersion = 22;
 
     private static readonly IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> _migrations =
         new Dictionary<int, Func<JsonObject, JsonObject>>
@@ -68,6 +68,7 @@ public static partial class SettingsMigrator
             [18] = MigrateV18,
             [19] = MigrateV19,
             [20] = MigrateV20,
+            [21] = MigrateV21,
         };
 
     private static void EnsureProperty(JsonObject root, string propertyName, JsonNode? defaultValue)
@@ -266,6 +267,20 @@ public static partial class SettingsMigrator
             root[nameof(NotchSettings.NavTabOrder)] = AppendCsvTokenIfMissing(navOrder, "AiUsage");
         }
 
+        return root;
+    }
+
+    private static JsonObject MigrateV21(JsonObject root)
+    {
+        foreach (string key in new[] { nameof(NotchSettings.NavTabOrder), nameof(NotchSettings.VisibleNavTabs) })
+        {
+            if (root[key] is not JsonValue value || !value.TryGetValue(out string? list) || list == null) continue;
+            var tabs = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            int claude = tabs.FindIndex(tab => tab.Equals("Claude", StringComparison.OrdinalIgnoreCase));
+            if (claude < 0 || tabs.Contains("Orchestra", StringComparer.OrdinalIgnoreCase)) continue;
+            tabs.Insert(claude, "Orchestra");
+            root[key] = string.Join(",", tabs);
+        }
         return root;
     }
 

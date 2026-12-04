@@ -14,6 +14,7 @@ public enum NotchView
     Roblox,
     Peripherals,
     AiUsage,
+    Orchestra,
 }
 
 public enum NotchShapeState

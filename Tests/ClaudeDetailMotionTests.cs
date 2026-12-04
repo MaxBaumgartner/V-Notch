@@ -89,12 +89,14 @@ public sealed class ClaudeDetailMotionTests
             using var fixture = new Fixture(30);
             var lead = new ClaudeSession { Id = "lead", Title = "Lead", Status = ClaudeSessionStatus.Waiting, Prompt = "Read?" };
             var worker = new ClaudeSession { Id = "worker", Title = "Worker", Status = ClaudeSessionStatus.Working, Activity = "Reading" };
+            var idle = new ClaudeSession { Id = "idle", Title = "Idle", Status = ClaudeSessionStatus.Idle };
             fixture.SetSession(lead);
             fixture.SetSession(worker);
+            fixture.SetSession(idle);
             var texts = Field<Dictionary<(string Session, string Part), TextBlock>>(fixture.View, "_claudeTexts");
-            var leadText = texts[(lead.Id, "state")];
+            var idleText = texts[(idle.Id, "chip-state")];
             var workerText = texts[(worker.Id, "chip-state")];
-            var leadShift = WeatherMotion.Transform<TranslateTransform>(leadText);
+            var idleShift = WeatherMotion.Transform<TranslateTransform>(idleText);
             var workerShift = WeatherMotion.Transform<TranslateTransform>(workerText);
             fixture.View.Visibility = Visibility.Collapsed;
             fixture.View.Visibility = Visibility.Visible;
@@ -106,7 +108,7 @@ public sealed class ClaudeDetailMotionTests
                 Assert.False(Motion.IsRunning(shift, TranslateTransform.XProperty));
                 Assert.False(Motion.IsRunning(shift, TranslateTransform.YProperty));
             }
-            Assert.False(Motion.IsRunning(leadShift, TranslateTransform.YProperty));
+            Assert.False(Motion.IsRunning(idleShift, TranslateTransform.YProperty));
             Assert.False(Motion.IsRunning(workerShift, TranslateTransform.YProperty));
 
             fixture.View.Visibility = Visibility.Collapsed;
@@ -114,7 +116,7 @@ public sealed class ClaudeDetailMotionTests
             fixture.SetSession(worker);
             Assert.Equal("Reading", workerText.Text);
             fixture.View.Visibility = Visibility.Visible;
-            Assert.False(Motion.IsRunning(leadShift, TranslateTransform.YProperty));
+            Assert.False(Motion.IsRunning(idleShift, TranslateTransform.YProperty));
             await WpfFrameWaiter.UntilAsync(() => workerShift.Y < -1, "old activity rolls upward", ct);
             Assert.True(Motion.IsRunning(workerShift, TranslateTransform.YProperty));
             await WpfFrameWaiter.UntilAsync(() => workerText.Text == "Checking" &&
@@ -220,131 +222,6 @@ public sealed class ClaudeDetailMotionTests
     });
 
     [Fact]
-    public void TaskShareCountsToItsLatestValueAndStopsWhenHidden() => SharedStaTestRunner.RunAsync(async ct =>
-    {
-        bool previous = AnimationConfig.ReduceMotion;
-        AnimationConfig.SetReduceMotion(false);
-        try
-        {
-            using var fixture = new Fixture(30);
-            var session = new ClaudeSession { Id = "fake" };
-            var host = (FrameworkElement)Invoke(fixture.View, "TokenStats", session)!;
-            fixture.Section.Children.Add(host);
-            object row = Field<object>(fixture.View, "_tokenRow");
-            void Show(double? share) => Invoke(fixture.View, "ShowTokens", row,
-                new ClaudeSessionTokens(default, default, 1000, share));
-            Show(12);
-            Show(68);
-            var number = Field<WeatherTween>(Field<object>(row, "ShareNumber"), "_tween");
-            Assert.Equal(12, number.Value);
-            await WpfFrameWaiter.UntilAsync(() => number.Value > 20, "task share counts", ct);
-            double shown = number.Value;
-            Show(25);
-            Assert.Equal(shown, number.Value, 6);
-            await WpfFrameWaiter.UntilAsync(() => !Motion.IsRunning(number, WeatherTween.ValueProperty), "task share settles", ct);
-            Assert.Equal(ControlCenterView.FormatShare(25), Field<TextBlock>(row, "Share").Text);
-            Show(null);
-            await WpfFrameWaiter.UntilAsync(() => Field<TextBlock>(row, "Share").Text == "–", "unknown share fades in", ct);
-            Assert.Equal("–", Field<TextBlock>(row, "Share").Text);
-            Assert.False(number.HasAnimatedProperties);
-            Show(75);
-            fixture.View.Visibility = Visibility.Collapsed;
-            Assert.False(number.HasAnimatedProperties);
-        }
-        finally { AnimationConfig.SetReduceMotion(previous); }
-    });
-
-    [Fact]
-    public void RepeatedUnknownSharesAndAnInterruptedPlaceholderKeepTheLatestReadout() => SharedStaTestRunner.RunAsync(async ct =>
-    {
-        bool previous = AnimationConfig.ReduceMotion;
-        AnimationConfig.SetReduceMotion(false);
-        try
-        {
-            using var fixture = new Fixture(30);
-            var host = (FrameworkElement)Invoke(fixture.View, "TokenStats", new ClaudeSession { Id = "fake" })!;
-            fixture.Section.Children.Add(host);
-            object row = Field<object>(fixture.View, "_tokenRow");
-            var text = Field<TextBlock>(row, "Share");
-            var number = Field<WeatherTween>(Field<object>(row, "ShareNumber"), "_tween");
-            void Show(double? share) => Invoke(fixture.View, "ShowTokens", row,
-                new ClaudeSessionTokens(default, default, 1000, share));
-            async Task Settle() => await WpfFrameWaiter.UntilAsync(() =>
-                !Motion.IsRunning(number, WeatherTween.ValueProperty) && !Motion.IsRunning(text, UIElement.OpacityProperty),
-                "latest task share and label settle", ct);
-
-            Show(12);
-            await Settle();
-            Show(null);
-            await WpfFrameWaiter.UntilAsync(() => text.Opacity < .9, "unknown share starts its dip", ct);
-            double opacity = text.Opacity;
-            Show(65);
-            Assert.Equal(opacity, text.Opacity, 6);
-            await Settle();
-            Assert.Equal(ControlCenterView.FormatShare(65), text.Text);
-            Assert.Equal(1, text.Opacity);
-
-            Show(null);
-            await Settle();
-            Assert.Equal("–", text.Text);
-            Show(null);
-            Assert.Equal("–", text.Text);
-            Assert.False(number.HasAnimatedProperties);
-
-            Show(42);
-            await Settle();
-            Assert.Equal(ControlCenterView.FormatShare(42), text.Text);
-            fixture.View.Visibility = Visibility.Collapsed;
-            Assert.False(number.HasAnimatedProperties);
-            Assert.False(text.HasAnimatedProperties);
-        }
-        finally { AnimationConfig.SetReduceMotion(previous); }
-    });
-
-    [Fact]
-    public void ClaudeActivityRebuildKeepsTheLiveRollAndStopsDetachedLabels() => SharedStaTestRunner.RunAsync(async ct =>
-    {
-        bool previous = AnimationConfig.ReduceMotion;
-        AnimationConfig.SetReduceMotion(false);
-        try
-        {
-            using var fixture = new Fixture(30);
-            var session = new ClaudeSession
-            {
-                Id = "detail-session", Title = "Motion tests", Status = ClaudeSessionStatus.Working,
-                Activity = "Reading motion", LastEventUtc = DateTime.UtcNow, TurnStartedUtc = DateTime.UtcNow
-            };
-            fixture.SetSession(session);
-            var texts = Field<Dictionary<(string Session, string Part), TextBlock>>(fixture.View, "_claudeTexts");
-            var activity = texts[(session.Id, "activity")];
-            session.Activity = "Writing motion";
-            fixture.SetSession(session);
-            await WpfFrameWaiter.UntilAsync(() => activity.Opacity < .8, "Claude activity starts its roll", ct);
-            double opacity = activity.Opacity;
-            var shift = WeatherMotion.Transform<TranslateTransform>(activity);
-            double y = shift.Y;
-            double velocity = Motion.VelocityOf(shift, TranslateTransform.YProperty);
-            session.Activity = "Checking motion";
-            fixture.SetSession(session);
-            Assert.Same(activity, texts[(session.Id, "activity")]);
-            Assert.Equal(opacity, activity.Opacity, 6);
-            Assert.Equal(y, shift.Y, 6);
-            Assert.Equal(Math.Sign(velocity), Math.Sign(Motion.VelocityOf(shift, TranslateTransform.YProperty)));
-            await WpfFrameWaiter.UntilAsync(() => activity.Text == "Checking motion" &&
-                !Motion.IsRunning(activity, UIElement.OpacityProperty), "latest Claude activity settles", ct);
-
-            session.Activity = "Finishing motion";
-            fixture.SetSession(session);
-            await WpfFrameWaiter.UntilAsync(() => activity.Opacity < .8, "detached activity starts leaving", ct);
-            fixture.RemoveSessions();
-            Assert.False(activity.HasAnimatedProperties);
-            Assert.False(shift.HasAnimatedProperties);
-            Assert.Empty(texts);
-        }
-        finally { AnimationConfig.SetReduceMotion(previous); }
-    });
-
-    [Fact]
     public void ReusedLimitCaptionsFollowLanguageChanges() => SharedStaTestRunner.RunAsync(async ct =>
     {
         bool previous = AnimationConfig.ReduceMotion;
@@ -402,7 +279,6 @@ public sealed class ClaudeDetailMotionTests
             Set("_claudeInstalled", true);
             Set("_usage", _usage);
             Set("_codexReading", true);
-            Set("_tokenReading", true);
             _usage.Latest = Limits(percent);
             Window = new BackgroundWindow
             {

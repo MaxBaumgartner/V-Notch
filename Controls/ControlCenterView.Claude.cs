@@ -37,7 +37,6 @@ public partial class ControlCenterView
     private static readonly Color CardLifted = Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF);
     private static readonly Brush HeroName = Frozen("#CCFFFFFF");
     private static readonly Brush HeroSoft = Frozen("#99FFFFFF");
-    private static readonly Brush HeroTime = Frozen("#E6FFFFFF");
     private static readonly Brush ChipText = Frozen("#D9FFFFFF");
     private static readonly Brush ChipSoft = Frozen("#73FFFFFF");
     private static readonly Brush LimitLabel = Frozen("#BFFFFFFF");
@@ -61,16 +60,12 @@ public partial class ControlCenterView
 
     #region State
 
-    // The hero's state colour (its word, tick and accent button), kept across rebuilds so a change fades.
-    private readonly ClaudeStatusTint _heroTint = new(IdleGrey);
-    private SolidColorBrush _heroInk => _heroTint.Brush;
     private string? _heroSessionId;
     // The colour of work (terracotta, rosé near a limit): a working session keeps it even while the tab is amber.
     private Color _workColor = ClaudeAtWork.Main;
     // A chip tapped to bring its session up; it holds until that session goes or another starts to wait.
     private string? _focusedSessionId;
     private readonly HashSet<string> _waitingSeen = new(StringComparer.Ordinal);
-    private TextBlock? _heroTick;
 
     // Request cards on the page by id, so an answer can fold its card away before it goes.
     private readonly Dictionary<string, FrameworkElement> _requestCards = new(StringComparer.Ordinal);
@@ -116,7 +111,6 @@ public partial class ControlCenterView
         {
             if (IsVisible && !_claudeWasShown) RememberClaudeSessions(sessions);
             UpdateClaudeClock();
-            UpdateTokenClock(lead);
             if (FitClaudeAccountFace()) ContentHeightChanged?.Invoke();
             return;
         }
@@ -125,13 +119,8 @@ public partial class ControlCenterView
         ApplyClaudeMood(ClaudeMoodFor(sessions, limits));
         _workColor = NearLimit(limits) ? ClaudeNearLimit.Main : ClaudeAtWork.Main;
 
-        _elapsedLabels.Clear();
         _firstRequestCard = null;
         _requestCards.Clear();
-        _heroTick = null;
-        _tokenRow = null;
-        foreach (var seen in new List<string>(_tokensSeen.Keys))
-            if (!sessions.Exists(s => s.Id == seen)) _tokensSeen.Remove(seen);
         ForgetAnsweredQuestions(pending);
         var previousRows = _claudeSessionRows;
         _claudeSessionRows = new(StringComparer.Ordinal);
@@ -156,7 +145,7 @@ public partial class ControlCenterView
                 _claudeSection.Children.Add(HintCard("", Loc.Get("control.claude.portBusy", ClaudeHookServer.DefaultPort)));
             if (lead != null && (lead.Cwd.Length > 0 || pending.Count > 0 || _composingSessionId != null ||
                 !string.IsNullOrEmpty(lead.Activity ?? lead.Prompt ?? lead.Summary)))
-                _claudeSection.Children.Add(_claudeSessionRows[lead.Id] = Hero(lead, pending));
+                _claudeSection.Children.Add(_claudeSessionRows[lead.Id] = SessionActions(lead, pending));
             else _heroSessionId = null;
 
             bool animateRows = _claudeWasShown && IsVisible && !AnimationConfig.ReduceMotion;
@@ -201,12 +190,7 @@ public partial class ControlCenterView
 
         if (IsVisible)
         {
-            if (lead != null && _claudeShownSessions.TryGetValue(lead.Id, out var previous) &&
-                (previous.Status != lead.Status || previous.FinishedUtc != lead.FinishedUtc))
-                PopTick();
             RememberClaudeSessions(sessions);
-            UpdateTokenClock(lead);
-            RefreshTokens();
         }
         UpdateClaudeClock();
         ContentHeightChanged?.Invoke();
@@ -249,7 +233,7 @@ public partial class ControlCenterView
               .Append(limits.Week?.UsedPercent).Append(limits.Week?.ResetsAt?.ToUnixTimeSeconds() / 60).Append('|');
         }
         foreach (var s in order)
-            sb.Append(s.Id).Append(s.Status).Append(s.Title).Append(s.Activity).Append(s.Prompt).Append(s.Summary).Append(s.Cwd)
+            sb.Append(s.Id).Append(s.Status).Append(s.Title).Append(s.Activity).Append(s.Cwd)
               .Append(s.TurnStartedUtc?.Ticks).Append(s.FinishedUtc?.Ticks).Append(';');
         foreach (var p in pending) sb.Append(p.Id).Append(';');
         AppendCodexAndResetKey(sb, limits);
@@ -393,14 +377,6 @@ public partial class ControlCenterView
         _ => Loc.Get("control.claude.idle")
     };
 
-    /// <summary>What it does now, or what it was asked, or what it answered.</summary>
-    private static string? HeroLine(ClaudeSession session) => session.Status switch
-    {
-        ClaudeSessionStatus.Working => session.Activity is { Length: > 0 } activity ? activity : Loc.Get("control.claude.thinking"),
-        ClaudeSessionStatus.Done => session.Summary is { Length: > 0 } summary ? summary : session.Prompt,
-        _ => session.Prompt is { Length: > 0 } prompt ? prompt : session.Summary
-    };
-
     private static string ChipLine(ClaudeSession session) => session.Status switch
     {
         ClaudeSessionStatus.Waiting => Loc.Get("control.claude.waiting"),
@@ -423,80 +399,17 @@ public partial class ControlCenterView
         VerticalAlignment = VerticalAlignment.Center
     };
 
-    /// <summary>
-    /// The session that matters most, big: its name, its state in large type, what it does, how long the
-    /// turn runs, and its requests with big buttons. A click brings its terminal tab or app to the front.
-    /// </summary>
-    private Border Hero(ClaudeSession lead, List<ClaudePermissionRequest> pending)
+    private Border SessionActions(ClaudeSession lead, List<ClaudePermissionRequest> pending)
     {
-        bool sameLead = lead.Id == _heroSessionId;
-        var previous = sameLead ? null : _claudeShownSessions.GetValueOrDefault(lead.Id);
         _heroSessionId = lead.Id;
-        if (previous != null) _heroTint.Set(StatusColor(previous.Status), animate: false);
-        _heroTint.Set(StatusColor(lead.Status), (sameLead || previous != null) && IsVisible);
         bool waiting = lead.Status == ClaudeSessionStatus.Waiting;
 
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        for (int i = 0; i < 3; i++) top.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var who = WhoRow(lead.Name, lead.Title is { Length: > 0 } && lead.Project != lead.Title ? lead.Project : null, lead.Cwd);
         top.Children.Add(who);
-
-        var state = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 7, 0, 4) };
-        state.Children.Add(ClaudeText(lead.Id, "state", new TextBlock
-        {
-            Text = StateWord(lead),
-            FontFamily = ControlFont,
-            FontSize = 19,
-            FontWeight = FontWeights.Bold,
-            Foreground = _heroInk,
-            VerticalAlignment = VerticalAlignment.Center
-        }, before: previous == null ? null : StateWord(previous)));
-        if (lead.Status == ClaudeSessionStatus.Done)
-        {
-            // A small tick springs up next to "Done" the first time it shows.
-            var tick = new TextBlock
-            {
-                Text = "",
-                FontFamily = SegoeSymbolFont,
-                FontSize = 13,
-                Foreground = _heroInk,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(7, 2, 0, 0)
-            };
-            _heroTick = tick;
-            state.Children.Add(tick);
-        }
-        Grid.SetRow(state, 1);
-        top.Children.Add(state);
-
-        string line = HeroLine(lead) ?? "";
-        string? previousLine = previous == null ? null : HeroLine(previous) ?? "";
-        if (line.Length > 0 || previousLine is { Length: > 0 } || _claudeTexts.ContainsKey((lead.Id, "activity")))
-        {
-            var doing = ClaudeText(lead.Id, "activity", new TextBlock
-            {
-                Text = line,
-                FontFamily = ControlFont,
-                FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = HeroSoft,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 12, 0)
-            }, optional: true, before: previousLine);
-            Grid.SetRow(doing, 2);
-            top.Children.Add(doing);
-        }
-
-        if (HeroTimeLabel(lead, previous) is { } time)
-        {
-            Grid.SetColumn(time, 1);
-            Grid.SetRowSpan(time, 2);
-            top.Children.Add(time);
-        }
 
         // Shown on hover with the open arrow; a waiting session wants its request answered first.
         var hoverParts = new List<FrameworkElement>(4);
@@ -534,14 +447,12 @@ public partial class ControlCenterView
             side.Children.Add(part);
         }
         Grid.SetColumn(side, 1);
-        Grid.SetRow(side, 2);
         top.Children.Add(side);
 
         var content = new StackPanel { Margin = new Thickness(18, 16, 18, 16) };
         content.Children.Add(top);
-        content.Children.Add(TokenStats(lead));
 
-        _accent = _heroInk;
+        _accent = FrozenOf(StatusColor(lead.Status));
         StackPanel? requests = null;
         foreach (var request in pending)
         {
@@ -634,70 +545,6 @@ public partial class ControlCenterView
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
         return row;
-    }
-
-    /// <summary>The turn's time in large light digits: ticking while it runs, how long it took once done.</summary>
-    private static string? HeroTimeText(ClaudeSession session, DateTime now)
-    {
-        if (session.TurnStartedUtc is { } started && session.Status is ClaudeSessionStatus.Working or ClaudeSessionStatus.Waiting)
-            return FormatElapsed(now - started);
-        if (session.Status == ClaudeSessionStatus.Done && session.FinishedUtc is { } finished && session.TurnStartedUtc is { } turnStart)
-            return FormatElapsed(finished - turnStart);
-        return null;
-    }
-
-    private TextBlock? HeroTimeLabel(ClaudeSession session, ClaudeSession? previousSession)
-    {
-        DateTime now = DateTime.UtcNow;
-        string? text = HeroTimeText(session, now);
-        string? before = previousSession == null ? null : HeroTimeText(previousSession, now) ?? "";
-        _claudeTexts.TryGetValue((session.Id, "time"), out var previous);
-        if (text == null && previous == null && before is not { Length: > 0 }) return null;
-        var label = new TextBlock
-        {
-            Text = text ?? "",
-            FontFamily = ControlFont,
-            FontSize = 20,
-            FontWeight = FontWeights.Light,
-            Foreground = HeroTime,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(12, -2, 0, 0)
-        };
-        Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
-        bool running = session.Status is ClaudeSessionStatus.Working or ClaudeSessionStatus.Waiting;
-        var timeKey = (session.TurnStartedUtc, running ? null : session.FinishedUtc);
-        label = ClaudeText(session.Id, "time", label, animate: !running || !Equals(previous?.Tag, timeKey),
-            optional: true, before: before);
-        label.Tag = timeKey;
-        if (session.Status is ClaudeSessionStatus.Working or ClaudeSessionStatus.Waiting && session.TurnStartedUtc is { } from)
-            _elapsedLabels.Add((label, from));
-        return label;
-    }
-
-    /// <summary>The tick next to "Done" springs up with a little twist, once per finished turn.</summary>
-    private void PopTick()
-    {
-        if (_heroTick is not { } tick || AnimationConfig.ReduceMotion) return;
-        var scale = new ScaleTransform(0, 0);
-        var turn = new RotateTransform(-30);
-        tick.RenderTransformOrigin = new Point(0.5, 0.5);
-        tick.RenderTransform = new TransformGroup { Children = { scale, turn } };
-        tick.Opacity = 0;
-        Motion.To(tick, OpacityProperty, 1, Motion.Exit, from: 0);
-        Motion.To(scale, ScaleTransform.ScaleXProperty, 1, Motion.TileScale, from: Motion.TileFromScale);
-        Motion.To(scale, ScaleTransform.ScaleYProperty, 1, Motion.TileScale, from: Motion.TileFromScale);
-        Motion.To(turn, RotateTransform.AngleProperty, 0, Motion.Press, from: -30);
-        tick.IsVisibleChanged += (_, _) => { if (!tick.IsVisible) StopClaudeTick(tick); };
-    }
-
-    private static void StopClaudeTick(TextBlock? tick)
-    {
-        if (tick?.RenderTransform is not TransformGroup { Children: [ScaleTransform scale, RotateTransform turn] }) return;
-        Motion.Stop(tick, OpacityProperty, 1);
-        Motion.Stop(scale, ScaleTransform.ScaleXProperty, 1);
-        Motion.Stop(scale, ScaleTransform.ScaleYProperty, 1);
-        Motion.Stop(turn, RotateTransform.AngleProperty, 0);
     }
 
     #endregion
@@ -863,11 +710,9 @@ public partial class ControlCenterView
         }
         _settlingClaudeRequests.Clear();
         foreach (var dot in _claudeDots.Values) dot.Stop();
-        _heroTint.Stop();
         _faceStatusTint.Stop();
         foreach (var text in _claudeTexts.Values.Append(_accountStatus))
             if (DetailTexts.TryGetValue(text, out var state)) SettleDetailText(text, state);
-        StopClaudeTick(_heroTick);
     }
 
     private static void FoldClaudeCard(FrameworkElement card, Action done)

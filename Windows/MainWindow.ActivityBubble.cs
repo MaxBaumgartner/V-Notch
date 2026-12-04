@@ -28,6 +28,15 @@ public partial class MainWindow
     private const double BubbleGap = 10;
     private static readonly TimeSpan BubbleLinger = TimeSpan.FromMilliseconds(1400);
     private static readonly TimeSpan BubbleUntouched = TimeSpan.FromSeconds(5);
+    private const int ClaudeOrbFps = 30;
+    private static readonly Brush ClaudeWorkingBrush = FrozenBrush(0xD9, 0x77, 0x57);
+    private static readonly Brush ClaudeWaitingBrush = FrozenBrush(0xFF, 0xD6, 0x0A);
+    private ClaudeSessionStatus? _orbStarMotion;
+
+    private static Brush FrozenBrush(byte r, byte g, byte b) => CreateFrozenBrush(r, g, b);
+
+    private static Brush ClaudeStarBrush(ClaudeSession session) =>
+        session.Status == ClaudeSessionStatus.Waiting ? ClaudeWaitingBrush : ClaudeWorkingBrush;
     private static readonly Brush BubbleMuted = FrozenBrush(0x9A, 0x9A, 0x9F);
 
     private LiveActivity _mainActivity;
@@ -57,15 +66,15 @@ public partial class MainWindow
     {
         if (_cleanedUp) return;
         bool music = MediaDisplayController.ShouldBeCompactMode(info);
-        var live = _claudeLiveSessions;
-        var (main, bubble) = LiveActivities.Arrange(music, _claudeLiveSession?.Status, IsCountdownLive, moreClaude: live.Count > 1,
-            lesson: IsLessonLive, download: _downloads.Count > 0, charging: WantsChargingOrb, job: RunningScriptJob != null);
+        var live = _orchestraData == null ? [] : _claudeLiveSessions;
+        var (main, bubble) = LiveActivities.Arrange(music, live.FirstOrDefault()?.Status, IsCountdownLive, moreClaude: live.Count > 1, lesson: IsLessonLive,
+            download: _downloads.Count > 0, charging: WantsChargingOrb, job: RunningScriptJob != null);
         // Plugging in or out (or a full battery) pushes in front of whatever has the orb, for a moment.
         if (_chargeMoment != ChargeMoment.None) bubble = LiveActivity.Charging;
         _mainActivity = main;
         _bubbleClaudeSessions = bubble != LiveActivity.Claude ? new()
             : main == LiveActivity.Claude ? live.Skip(1).ToList() : live.ToList();
-        ClaudeLive.Visibility = main == LiveActivity.Claude ? Visibility.Visible : Visibility.Collapsed;
+        OrchestraLive.Visibility = main == LiveActivity.Claude ? Visibility.Visible : Visibility.Collapsed;
 
         bool holds = main == LiveActivity.Claude && music;
         if (holds != _claudeHoldsNotch)
@@ -233,7 +242,7 @@ public partial class MainWindow
         // A zero inset may already be the property's default, so its callback need not run.
         BubbleIcon.Margin = FaceMargin(activity, _bubbleOpen);
         UpdateBubbleContent();
-        ApplyClaudeLiveMotion();
+        SyncOrchestraLiveClock();
     }
 
     private void UpdateBubbleContent()
@@ -246,8 +255,8 @@ public partial class MainWindow
                 title = session.Name;
                 subtitle = session.Status == ClaudeSessionStatus.Working && session.Activity is { Length: > 0 } activity
                     ? activity
-                    : Loc.Get(ClaudeLiveStatusKey(session));
-                if (session.Status == ClaudeSessionStatus.Waiting) subtitleBrush = ClaudeLiveWaitingBrush;
+                    : Loc.Get(ClaudeStatusKey(session));
+                if (session.Status == ClaudeSessionStatus.Waiting) subtitleBrush = ClaudeWaitingBrush;
                 trailing = ControlCenterView.FormatElapsed(DateTime.UtcNow - (session.TurnStartedUtc ?? DateTime.UtcNow));
                 // The orb's star takes the colour of the session it leads with (yellow: one waits for you).
                 ClaudeLiveBadgeStar.Fill = ClaudeStarBrush(session);
@@ -349,6 +358,65 @@ public partial class MainWindow
 
     #endregion
 
+    /// <summary>One word for what the session is at, like Claude Code's own spinner: the tool decides it.</summary>
+    internal static string ClaudeStatusKey(ClaudeSession session)
+    {
+        if (session.Status == ClaudeSessionStatus.Waiting)
+        {
+            return session.Tool switch
+            {
+                "AskUserQuestion" => "claude.status.question",
+                "ExitPlanMode" => "claude.status.plan",
+                _ => "claude.status.waiting"
+            };
+        }
+        return session.Tool switch
+        {
+            null or "" => "claude.status.thinking",
+            "Edit" or "MultiEdit" or "Write" or "NotebookEdit" => "claude.status.writing",
+            "Read" or "Grep" or "Glob" or "LS" or "NotebookRead" => "claude.status.reading",
+            "Bash" or "PowerShell" or "BashOutput" or "KillShell" or "KillBash" or "Monitor" => "claude.status.running",
+            "WebFetch" or "WebSearch" => "claude.status.browsing",
+            "Task" or "Agent" or "SendMessage" => "claude.status.delegating",
+            "TodoWrite" or "TaskCreate" or "TaskUpdate" or "EnterPlanMode" => "claude.status.planning",
+            _ => "claude.status.working"
+        };
+    }
+
+    private void AnimateOrbStar(ClaudeSessionStatus? status)
+    {
+        ClaudeLiveBadgeRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        Scale(ClaudeLiveBadgeScale, null);
+        if (status == null || AnimationConfig.ReduceMotion) return;
+        if (status == ClaudeSessionStatus.Working) ClaudeLiveBadgeRotate.BeginAnimation(RotateTransform.AngleProperty, ClaudeOrbSpin());
+        else if (status == ClaudeSessionStatus.Waiting) Scale(ClaudeLiveBadgeScale, ClaudeOrbPulse(1.3, 650));
+    }
+
+    private static DoubleAnimation ClaudeOrbSpin()
+    {
+        var spin = new DoubleAnimation(0, 360, new Duration(TimeSpan.FromSeconds(2.4))) { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(spin, ClaudeOrbFps);
+        return spin;
+    }
+
+    private static void Scale(ScaleTransform scale, DoubleAnimation? pulse)
+    {
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
+    }
+
+    private static DoubleAnimation ClaudeOrbPulse(double to, int milliseconds)
+    {
+        var pulse = new DoubleAnimation(1, to, new Duration(TimeSpan.FromMilliseconds(milliseconds)))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Timeline.SetDesiredFrameRate(pulse, ClaudeOrbFps);
+        return pulse;
+    }
+
     #region Motion
 
     /// <summary>
@@ -395,7 +463,7 @@ public partial class MainWindow
         {
             ActivityBubble.Visibility = Visibility.Collapsed;
             ResetBubbleShape();
-            ApplyClaudeLiveMotion();
+            SyncOrchestraLiveClock();
             ApplyBubbleMusicSpin();
         }
     }
@@ -455,7 +523,7 @@ public partial class MainWindow
         if (_bubbleActivity == LiveActivity.Claude && _bubbleClaudeSessions.Count > 1) { OpenBubbleList(); return; }
         _bubbleOpen = true;
         UpdateBubbleContent();
-        ApplyClaudeLiveMotion();
+        SyncOrchestraLiveClock();
         Motion.To(ActivityBubble, WidthProperty, BubbleOpenTargetWidth(), Motion.Pop);
         Motion.To(ActivityBubble, HeightProperty, BubbleDetailHeight(), Motion.Pop);
         SpringBubbleFace(open: true, Motion.Pop);
@@ -481,7 +549,7 @@ public partial class MainWindow
         Motion.To(ActivityBubble, WidthProperty, BubbleSize, Motion.PopBack);
         Motion.To(ActivityBubble, HeightProperty, BubbleSize, Motion.PopBack);
         SpringBubbleFace(open: false, Motion.PopBack);
-        ApplyClaudeLiveMotion();
+        SyncOrchestraLiveClock();
     }
 
     private void HideBubbleDetail(bool fast)
@@ -549,7 +617,7 @@ public partial class MainWindow
         }
         double from = BubbleMusicSpin.Angle % 360;
         var turn = new DoubleAnimation(from, from + 360, new Duration(TimeSpan.FromSeconds(9))) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(turn, ClaudeLiveFps);
+        Timeline.SetDesiredFrameRate(turn, ClaudeOrbFps);
         BubbleMusicSpin.BeginAnimation(RotateTransform.AngleProperty, turn);
     }
 
@@ -637,7 +705,7 @@ public partial class MainWindow
         _bubbleListMode = true;
         UpdateBubbleClaudeCount();
         UpdateBubbleList(animate: true);
-        ApplyClaudeLiveMotion();
+        SyncOrchestraLiveClock();
         Motion.To(ActivityBubble, WidthProperty, BubbleOpenTargetWidth(), Motion.Pop);
         Motion.To(ActivityBubble, HeightProperty, BubbleListHeight(_bubbleClaudeSessions.Count), Motion.Pop);
         Motion.To(BubbleIcon, OpacityProperty, 0, Motion.Exit);
@@ -661,7 +729,7 @@ public partial class MainWindow
         Motion.To(BubbleIcon, OpacityProperty, 1, Motion.Tile);
         _bubbleListMode = false;
         UpdateBubbleClaudeCount();
-        ApplyClaudeLiveMotion();
+        SyncOrchestraLiveClock();
     }
 
     /// <summary>One row per session; rebuilt when the set changes, otherwise only the words and times move.</summary>
@@ -704,8 +772,8 @@ public partial class MainWindow
             CrossFadeText(row.Name, session.Name);
             CrossFadeText(row.Status, session.Status == ClaudeSessionStatus.Working && session.Activity is { Length: > 0 } activity
                 ? activity
-                : Loc.Get(ClaudeLiveStatusKey(session)));
-            row.Status.Foreground = session.Status == ClaudeSessionStatus.Waiting ? ClaudeLiveWaitingBrush : BubbleMuted;
+                : Loc.Get(ClaudeStatusKey(session)));
+            row.Status.Foreground = session.Status == ClaudeSessionStatus.Waiting ? ClaudeWaitingBrush : BubbleMuted;
             CrossFadeText(row.Time, ControlCenterView.FormatElapsed(DateTime.UtcNow - (session.TurnStartedUtc ?? DateTime.UtcNow)));
         }
         bool entering = !BubbleList.IsVisible;
@@ -788,7 +856,7 @@ public partial class MainWindow
             var target = _bubbleClaudeSessions.FirstOrDefault(s => s.Id == id);
             CloseBubble();
             if (target == null || !ClaudeSessionWindow.TryActivate(target.Id, target.Title))
-                _transitionCoordinator.RequestView(NotchView.Claude, "ActivityBubbleList");
+                _transitionCoordinator.RequestView(NotchView.Orchestra, "ActivityBubbleList");
         };
         _bubbleListRows.Add((id, star, name, status, time));
         return row;
@@ -834,7 +902,7 @@ public partial class MainWindow
         {
             case LiveActivity.Claude:
                 if (_bubbleClaudeSessions.FirstOrDefault() is not { } session || !ClaudeSessionWindow.TryActivate(session.Id, session.Title))
-                    _transitionCoordinator.RequestView(NotchView.Claude, "ActivityBubble");
+                    _transitionCoordinator.RequestView(NotchView.Orchestra, "ActivityBubble");
                 break;
             case LiveActivity.Music:
                 _transitionCoordinator.RequestView(NotchView.Media, "ActivityBubble");

@@ -13,13 +13,13 @@ namespace VNotch.Tests;
 public sealed class SettingsLivePreviewAndTabOrderTests
 {
     [Fact]
-    public void ResolveFullNavTabOrder_AppendsMissingCameraAndAiUsageToLegacyFourTabString()
+    public void ResolveFullNavTabOrder_AppendsMissingTabsToLegacyFourTabString()
     {
         const string legacyOrder = "Media,Secondary,Timer,AudioMixer";
 
         List<string> resolved = SettingsWindow.ResolveFullNavTabOrder(legacyOrder);
 
-        Assert.Equal(new[] { "Media", "Secondary", "Timer", "AudioMixer", "Camera", "AiUsage", "Claude", "Pi", "School" }, resolved);
+        Assert.Equal(new[] { "Media", "Secondary", "Timer", "AudioMixer", "Camera", "AiUsage", "Claude", "Pi", "School", "Orchestra" }, resolved);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class SettingsLivePreviewAndTabOrderTests
         orderTokens.Insert(targetSlot, movedToken);
         string updatedOrder = string.Join(",", orderTokens);
 
-        Assert.Equal("Media,Camera,Secondary,Timer,AudioMixer,AiUsage,Claude,Pi,School", updatedOrder);
+        Assert.Equal("Media,Camera,Secondary,Timer,AudioMixer,AiUsage,Claude,Pi,School,Orchestra", updatedOrder);
     }
 
     [Fact]
@@ -46,10 +46,10 @@ public sealed class SettingsLivePreviewAndTabOrderTests
     {
         List<string> fromNull = SettingsWindow.ResolveFullNavTabOrder(null);
         // The fork's default order puts its own tabs right after the system tab.
-        Assert.Equal(new[] { "Media", "Secondary", "Timer", "Claude", "Pi", "School", "AudioMixer", "Camera", "AiUsage" }, fromNull);
+        Assert.Equal(new[] { "Media", "Secondary", "Timer", "Orchestra", "Claude", "Pi", "School", "AudioMixer", "Camera", "AiUsage" }, fromNull);
 
         List<string> deduplicated = SettingsWindow.ResolveFullNavTabOrder("Media,camera,Timer,CAMERA,Secondary,aiusage,AIUSAGE");
-        Assert.Equal(new[] { "Media", "camera", "Timer", "Secondary", "aiusage", "AudioMixer", "Claude", "Pi", "School" }, deduplicated);
+        Assert.Equal(new[] { "Media", "camera", "Timer", "Secondary", "aiusage", "AudioMixer", "Claude", "Pi", "School", "Orchestra" }, deduplicated);
     }
 
     [Fact]

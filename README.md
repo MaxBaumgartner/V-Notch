@@ -170,6 +170,14 @@ API keys are encrypted in local settings with Windows DPAPI and excluded from se
 
 In **Settings → Appearance**, enable account-limit tracking and choose **AI account limits** as the expanded widget. View remaining Codex and Claude Code allowances and their reset times directly in the notch. Codex uses your existing CLI sign-in; Claude Code connects through a local status-line bridge. See the [setup guide](docs/AI_ACCOUNT_USAGE.md) for supported sources, privacy controls, and stale-data behavior.
 
+### Orchestra agent graph
+
+Enable **Orchestra** in **Settings → Navigation Tabs**. While a worker is running, its pill shows the current job, elapsed time, and available Claude budget figures. This pill takes the place of the Codex job pill while the Orchestra tab is enabled. Click the pill to open the compact graph, or right-click it to open the full window. The full window offers active and recent views, time ranges, metrics, and an event list.
+
+The graph reads `~/.claude/orchestra` locally. It uses `workers` for live jobs, `log.jsonl` for completed runs and short queue attempts, `chat-queue` for pending messages, `budget.json` for the allowance cache, and the configured Codex homes and `chat-out` for available history. Account emails are masked. Changes appear as the files are updated.
+
+Select a card to see its runs, then select a run to read its history. Open its tool from the card or run menu, or double-click the run. Codex actions include opening the app, queuing a message, and viewing the working-tree diff. Claude opens the matching terminal session when available. CoS opens the account window and shows the chat title in V-Notch. Stopping a worker requires confirmation. Queue commands only run after an explicit submission.
+
 <div id="installation"></div>
 
 ## Installation

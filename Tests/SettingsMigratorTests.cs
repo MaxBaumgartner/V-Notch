@@ -7,6 +7,20 @@ namespace VNotch.Tests;
 
 public class SettingsMigratorTests
 {
+    [Theory]
+    [InlineData("Media,Claude,School", "Media,Orchestra,Claude,School")]
+    [InlineData("Media,School", "Media,School")]
+    [InlineData("Media,Claude,orchestra", "Media,Claude,orchestra")]
+    public void OrchestraInheritsClaudeVisibilityAndKeepsExistingPlacement(string legacy, string expected)
+    {
+        var (settings, _) = SettingsMigrator.Migrate($$"""
+            { "SettingsVersion": 21, "NavTabOrder": "{{legacy}}", "VisibleNavTabs": "{{legacy}}" }
+            """);
+        Assert.Equal(expected, settings.NavTabOrder);
+        Assert.Equal(expected, settings.VisibleNavTabs);
+        Assert.Equal(SettingsMigrator.CurrentVersion, settings.SettingsVersion);
+    }
+
     [Fact]
     public void NewBannerSettingsDefaultOffWithoutASchemaBump()
     {
@@ -59,9 +73,9 @@ public class SettingsMigratorTests
     }
 
     [Theory]
-    [InlineData("Media,Secondary,Timer,AudioMixer,Camera", "Media,Secondary,Timer,Claude,Pi,School,Legion,AudioMixer,Camera")]
-    [InlineData("AudioMixer,Media", "AudioMixer,Media,Claude,Pi,School,Legion")]
-    [InlineData("Media,Claude,Timer", "Media,Claude,Pi,School,Legion,Timer")]
+    [InlineData("Media,Secondary,Timer,AudioMixer,Camera", "Media,Secondary,Timer,Orchestra,Claude,Pi,School,Legion,AudioMixer,Camera")]
+    [InlineData("AudioMixer,Media", "AudioMixer,Media,Orchestra,Claude,Pi,School,Legion")]
+    [InlineData("Media,Claude,Timer", "Media,Orchestra,Claude,Pi,School,Legion,Timer")]
     public void Migrate_Version14_AddsTheClaudeTabNextToTheControls(string saved, string expected)
     {
         string json = $$"""{ "SettingsVersion": 14, "NavTabOrder": "{{saved}}", "VisibleNavTabs": "{{saved}}" }""";
@@ -72,9 +86,9 @@ public class SettingsMigratorTests
     }
 
     [Theory]
-    [InlineData("Media,Secondary,Timer,Claude,AudioMixer,Camera", "Media,Secondary,Timer,Claude,Pi,School,Legion,AudioMixer,Camera")]
+    [InlineData("Media,Secondary,Timer,Claude,AudioMixer,Camera", "Media,Secondary,Timer,Orchestra,Claude,Pi,School,Legion,AudioMixer,Camera")]
     [InlineData("Media,AudioMixer", "Media,AudioMixer,Pi,School,Legion")]
-    [InlineData("Pi,Media,Claude", "Pi,School,Legion,Media,Claude")]
+    [InlineData("Pi,Media,Claude", "Pi,School,Legion,Media,Orchestra,Claude")]
     public void Migrate_Version15_AddsThePiTabNextToClaude(string saved, string expected)
     {
         string json = $$"""{ "SettingsVersion": 15, "NavTabOrder": "{{saved}}", "VisibleNavTabs": "{{saved}}" }""";
@@ -85,7 +99,7 @@ public class SettingsMigratorTests
     }
 
     [Theory]
-    [InlineData("Media,Secondary,Timer,Claude,Pi,AudioMixer,Camera", "Media,Secondary,Timer,Claude,Pi,School,Legion,AudioMixer,Camera")]
+    [InlineData("Media,Secondary,Timer,Claude,Pi,AudioMixer,Camera", "Media,Secondary,Timer,Orchestra,Claude,Pi,School,Legion,AudioMixer,Camera")]
     [InlineData("Media,AudioMixer", "Media,AudioMixer,Legion,School")]
     [InlineData("Weather,Media,Pi", "Legion,Media,Pi,School")]
     public void Migrate_Version16_RemovesTheFormerWeatherTab(string saved, string expected)
@@ -98,7 +112,7 @@ public class SettingsMigratorTests
     }
 
     [Theory]
-    [InlineData("Media,Secondary,Timer,Claude,Pi,Weather,AudioMixer,Camera", "Media,Secondary,Timer,Claude,Pi,School,Legion,AudioMixer,Camera")]
+    [InlineData("Media,Secondary,Timer,Claude,Pi,Weather,AudioMixer,Camera", "Media,Secondary,Timer,Orchestra,Claude,Pi,School,Legion,AudioMixer,Camera")]
     [InlineData("Media,AudioMixer", "Media,AudioMixer,Legion,School")]
     [InlineData("Legion,Media,Weather", "Legion,Media,School")]
     public void Migrate_Version17_AddsTheLegionTabNextToWeather(string saved, string expected)
@@ -111,7 +125,7 @@ public class SettingsMigratorTests
     }
 
     [Theory]
-    [InlineData("Media,Secondary,Timer,Claude,Pi,Weather,Legion,AudioMixer,Camera", "Media,Secondary,Timer,Claude,Pi,School,Legion,AudioMixer,Camera")]
+    [InlineData("Media,Secondary,Timer,Claude,Pi,Weather,Legion,AudioMixer,Camera", "Media,Secondary,Timer,Orchestra,Claude,Pi,School,Legion,AudioMixer,Camera")]
     [InlineData("Media,AudioMixer", "Media,AudioMixer,School")]
     [InlineData("School,Media,Pi", "School,Media,Pi")]
     public void Migrate_Version18_AddsTheSchoolTabNextToHome(string saved, string expected)

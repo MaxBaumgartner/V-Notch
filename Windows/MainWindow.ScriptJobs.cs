@@ -28,7 +28,7 @@ public partial class MainWindow
     private bool _scriptPillQueued;
 
     private bool IsScriptJobPillShown => _isClaudeNotificationVisible && _scriptJobPill != null;
-    private bool IsJobPillShown => IsCodexJobPillShown || IsScriptJobPillShown;
+    private bool IsJobPillShown => IsCodexJobPillShown || IsScriptJobPillShown || IsOrchestraPillShown;
 
     private void InitializeScriptJobs()
     {

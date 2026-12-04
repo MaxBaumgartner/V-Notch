@@ -80,7 +80,7 @@ public partial class MainWindow
         if (oldSettings.SlimIdleNotch != newSettings.SlimIdleNotch) UpdateIdleShape();
         if (oldSettings.ShowClaudeInNotch != newSettings.ShowClaudeInNotch)
         {
-            UpdateClaudeLive();
+            UpdateOrchestraClaudeSessions();
             ClaudeCenter.ClaudeNotchSwitchChanged();
         }
         if (oldSettings.ShowLessonTimer == newSettings.ShowLessonTimer &&

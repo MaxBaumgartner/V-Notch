@@ -13,8 +13,8 @@ public partial class MainWindow
 {
     #region Claude done pill
 
-    // A finished Claude turn stays in the closed notch for half a minute, unless it is tapped (that goes to the
-    // session), pushed away with a right-click, the session gets a new prompt or you look at the session yourself.
+    // A finished Claude turn stays in the closed notch for half a minute, unless it is tapped (opens the
+    // graph), pushed away with a right-click, the session gets a new prompt or you look at the session yourself.
     // It never shows while you are already in that session. Other alerts may pass it; it comes back afterwards.
     private static readonly TimeSpan ClaudeDoneReturnCheck = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ClaudeDoneLifetime = TimeSpan.FromSeconds(30);
@@ -52,7 +52,9 @@ public partial class MainWindow
         // Finding the window reads Claude Code's session files and attaches to its console: off the UI thread.
         Task.Run(() => ClaudeSessionWindow.FindWindow(id)).ContinueWith(found => Dispatcher.BeginInvoke(() =>
         {
-            if (_cleanedUp) return;
+            if (_cleanedUp || _orchestraData == null ||
+                _claudeTracker?.GetSessions().Find(s => s.Id == id) is not { Status: ClaudeSessionStatus.Done } current ||
+                current.FinishedUtc != session.FinishedUtc) return;
             var note = new ClaudeDoneNote(id, name, title, found.IsCompletedSuccessfully ? found.Result : IntPtr.Zero);
             _claudeDone.RemoveAll(n => n.SessionId == id);
             if (ClaudeSessionWindow.IsInFront(note.Window, note.Title))
@@ -72,8 +74,8 @@ public partial class MainWindow
         _claudeDone.RemoveAll(n => n.Until <= now);
         if (_claudeDone.Count == 0) return;
         var note = _claudeDone[^1];
-        ShowNotchPill(note.Name, Loc.Get("control.claude.done"), appIcon: null, isClaude: true,
-            tap: () => ClaudeSessionWindow.TryActivate(note.SessionId, note.Title), doneSessionId: note.SessionId,
+        ShowNotchPill(note.Name, Loc.Get("control.claude.done") + " ✓", appIcon: OrchestraPillIcon, isClaude: false,
+            tap: null, doneSessionId: note.SessionId, accent: Controls.OrchestraGraphView.ClaudeStatusBrush(ClaudeSessionStatus.Done),
             duration: note.Until - now);
     }
 

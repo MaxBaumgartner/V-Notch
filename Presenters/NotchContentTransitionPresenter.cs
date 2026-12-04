@@ -18,6 +18,7 @@ public sealed class NotchContentViewRefs
     public FrameworkElement? SchoolContent { get; init; }
     public FrameworkElement? RobloxContent { get; init; }
     public FrameworkElement? PeripheralsContent { get; init; }
+    public FrameworkElement? OrchestraContent { get; init; }
     public FrameworkElement? AiUsageContent { get; init; }
     public FrameworkElement? TimerContent { get; init; }
     public FrameworkElement? AudioContent { get; init; }
@@ -521,6 +522,7 @@ public sealed class NotchContentTransitionPresenter : IDisposable
             NotchView.School => _refs.SchoolContent,
             NotchView.Roblox => _refs.RobloxContent,
             NotchView.Peripherals => _refs.PeripheralsContent,
+            NotchView.Orchestra => _refs.OrchestraContent,
             NotchView.AiUsage => _refs.AiUsageContent,
             NotchView.Secondary => _refs.SecondaryContent,
             _ => null
@@ -536,6 +538,7 @@ public sealed class NotchContentTransitionPresenter : IDisposable
         if (_refs.SchoolContent != null) list.Add(_refs.SchoolContent);
         if (_refs.RobloxContent != null) list.Add(_refs.RobloxContent);
         if (_refs.PeripheralsContent != null) list.Add(_refs.PeripheralsContent);
+        if (_refs.OrchestraContent != null) list.Add(_refs.OrchestraContent);
         if (_refs.AiUsageContent != null) list.Add(_refs.AiUsageContent);
         if (_refs.TimerContent != null) list.Add(_refs.TimerContent);
         if (_refs.AudioContent != null) list.Add(_refs.AudioContent);

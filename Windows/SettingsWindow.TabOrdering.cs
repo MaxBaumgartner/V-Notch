@@ -125,7 +125,7 @@ public partial class SettingsWindow
         }
     }
 
-    private static readonly string[] SupportedNavTabKeys = [NavTabMedia, "Secondary", "Timer", "AudioMixer", "Camera", "AiUsage", "Claude", "Pi", "School"];
+    private static readonly string[] SupportedNavTabKeys = [NavTabMedia, "Secondary", "Timer", "AudioMixer", "Camera", "AiUsage", "Claude", "Pi", "School", "Orchestra"];
 
     internal static List<string> ResolveFullNavTabOrder(string? rawOrder, IEnumerable<string>? knownKeys = null)
     {
@@ -149,9 +149,9 @@ public partial class SettingsWindow
         return orderTokens;
     }
 
-    private static Dictionary<string, (string LocKey, Geometry Icon)>? s_navTabDefinitions;
+    private static Dictionary<string, (string? LocKey, Geometry Icon)>? s_navTabDefinitions;
 
-    private static Dictionary<string, (string LocKey, Geometry Icon)> GetNavTabDefinitions() =>
+    private static Dictionary<string, (string? LocKey, Geometry Icon)> GetNavTabDefinitions() =>
         s_navTabDefinitions ??= new()
         {
             [NavTabMedia] = ("nav.media", CreateFrozenGeometry("M8 0L0 6V8H1V15H4V10H7V15H15V8H16V6L14 4.5V1H11V2.25L8 0ZM9 10H12V13H9V10Z")),
@@ -164,7 +164,8 @@ public partial class SettingsWindow
             ["Pi"] = ("nav.pi", CreateFrozenGeometry(PiGlyph.PathData)),
             ["School"] = ("nav.school", CreateFrozenGeometry(SchoolGlyph.PathData)),
             ["Roblox"] = ("nav.roblox", CreateFrozenGeometry(RobloxGlyph.PathData)),
-            ["Peripherals"] = ("nav.peripherals", CreateFrozenGeometry(PeripheralsGlyph.PathData))
+            ["Peripherals"] = ("nav.peripherals", CreateFrozenGeometry(PeripheralsGlyph.PathData)),
+            ["Orchestra"] = (null, OrchestraGlyph.Data)
         };
 
     private static Geometry CreateFrozenGeometry(string pathData)
@@ -262,7 +263,8 @@ public partial class SettingsWindow
             iconBox.Child = new System.Windows.Shapes.Path { Data = def.Icon, Fill = VNotch.Services.UiPalette.PrimaryBrush };
             leftStack.Children.Add(iconBox);
 
-            var titleText = new TextBlock { Text = Loc.Get(def.LocKey), Style = valueTextStyle, VerticalAlignment = VerticalAlignment.Center };
+            string title = def.LocKey == null ? token : Loc.Get(def.LocKey);
+            var titleText = new TextBlock { Text = title, Style = valueTextStyle, VerticalAlignment = VerticalAlignment.Center };
             leftStack.Children.Add(titleText);
 
             rowGrid.Children.Add(leftStack);

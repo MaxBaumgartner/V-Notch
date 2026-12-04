@@ -76,6 +76,7 @@ public partial class MainWindow
     {
         if (IsScreenCaptureActive) return;
         var pt = click.Point;
+        if (IsOrchestraMenuOpen) return;
         if (_clipboardHistory?.IsDragging == true || _clipboardTrayView?.IsContextMenuOpen == true || _clipboardTrayView?.ContainsMenuPoint(new Point(pt.x, pt.y)) == true) return;
         // Clicks inside Spotlight window must not collapse MainWindow's hidden
         // state while Spotlight temporarily owns the notch surface.

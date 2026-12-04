@@ -12,19 +12,6 @@ namespace VNotch.Tests;
 public sealed class ClaudeTabProviderTests
 {
     [Fact]
-    public void TokenRowHasOnlyContextAndLimitShare()
-    {
-        OnSta(() =>
-        {
-            using var view = new ControlCenterView();
-            var stats = Assert.IsType<StackPanel>(Call(view, "TokenStats", new ClaudeSession { Id = "lead" }));
-            var grid = Assert.IsType<Grid>(stats.Children[1]);
-            Assert.Equal(2, grid.ColumnDefinitions.Count);
-            Assert.Equal(2, grid.Children.Count);
-        });
-    }
-
-    [Fact]
     public void CodexChipsAppearWithoutAnyClaudeSession()
     {
         OnSta(() =>
@@ -84,7 +71,7 @@ public sealed class ClaudeTabProviderTests
     }
 
     [Fact]
-    public void HeroChipsAndBothProvidersWithResetsFitTheHeightCap()
+    public void SessionActionsAndBothProvidersWithResetsFitTheHeightCap()
     {
         OnSta(() =>
         {
@@ -110,7 +97,7 @@ public sealed class ClaudeTabProviderTests
             Call(view, "RefreshClaudeFace", session, limits);
             Call(view, "SetAccountsOpen", true, false);
             Call(view, "RefreshClaudeFace", session, limits);
-            panel.Children.Add((UIElement)Call(view, "Hero", session, new List<ClaudePermissionRequest>())!);
+            panel.Children.Add((UIElement)Call(view, "SessionActions", session, new List<ClaudePermissionRequest>())!);
             panel.Children.Add((UIElement)Call(view, "Chips", new List<ClaudeSession>())!);
             Call(view, "AddResetRows", limits, "full");
             panel.Measure(new Size(ControlCenterView.ClaudeFaceWidth, double.PositiveInfinity));

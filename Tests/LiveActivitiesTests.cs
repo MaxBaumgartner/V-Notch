@@ -93,15 +93,15 @@ public class LiveActivitiesTests
         var now = DateTime.UtcNow;
         ClaudeSession S(string id, ClaudeSessionStatus status, int minutesAgo) =>
             new() { Id = id, Status = status, TurnStartedUtc = now.AddMinutes(-minutesAgo) };
-        var ordered = MainWindow.LiveSessions(new[]
+        var ordered = VNotch.Controls.ControlCenterView.FocusOrder(new[]
         {
             S("short", ClaudeSessionStatus.Working, 1),
             S("idle", ClaudeSessionStatus.Idle, 30),
             S("waits", ClaudeSessionStatus.Waiting, 2),
             S("long", ClaudeSessionStatus.Working, 9),
             S("done", ClaudeSessionStatus.Done, 5)
-        });
-        Assert.Equal(new[] { "waits", "long", "short" }, ordered.Select(s => s.Id));
+        }, pinned: null);
+        Assert.Equal(new[] { "waits", "long", "short", "done", "idle" }, ordered.Select(s => s.Id));
     }
 
     [Theory]

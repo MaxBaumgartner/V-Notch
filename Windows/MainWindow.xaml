@@ -561,7 +561,7 @@
                     ClipToBounds="True"
                     RenderTransformOrigin="0,0.5"
                     SizeChanged="ActivityBubble_SizeChanged"
-                    IsVisibleChanged="ClaudeLive_IsVisibleChanged"
+                    IsVisibleChanged="OrchestraLive_IsVisibleChanged"
                     MouseLeftButtonDown="ActivityBubble_MouseLeftButtonDown"
                     MouseLeftButtonUp="ActivityBubble_MouseLeftButtonUp"
                     MouseEnter="ActivityBubble_MouseEnter"
@@ -1617,6 +1617,35 @@
                                           Fill="{x:Static svc:UiPalette.PrimaryBrush}"/>
                                 </Viewbox>
                             </ctrl:ActionBorder>
+                            <ctrl:ActionBorder x:Name="OrchestraIconButton" AutomationProperties.Name="Orchestra"
+                                    Tag="Orchestra"
+                                    Width="22" Height="22"
+                                    Background="Transparent"
+                                    Cursor="Hand"
+                                    Margin="0,0,4,0"
+                                    Opacity="0.45"
+                                    Visibility="Collapsed"
+                                    RenderTransformOrigin="0.5,0.5"
+                                    PreviewMouseLeftButtonDown="NavIcon_PreviewMouseLeftButtonDown"
+                                    PreviewMouseMove="NavIcon_PreviewMouseMove"
+                                    PreviewMouseLeftButtonUp="NavIcon_PreviewMouseLeftButtonUp"
+                                    LostMouseCapture="NavIcon_LostMouseCapture"
+                                    Click="OrchestraIconButton_Click">
+                                <Border.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                        <TranslateTransform X="0" Y="0"/>
+                                    </TransformGroup>
+                                </Border.RenderTransform>
+                                <Border.Effect>
+                                    <DropShadowEffect Color="Black" BlurRadius="8" ShadowDepth="0" Opacity="0.9"/>
+                                </Border.Effect>
+                                <Viewbox Width="15" Height="15" Stretch="Uniform"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path Data="{x:Static ctrl:OrchestraGlyph.Data}"
+                                          Fill="{x:Static svc:UiPalette.PrimaryBrush}"/>
+                                </Viewbox>
+                            </ctrl:ActionBorder>
                             <ctrl:ActionBorder x:Name="AudioIconButton" AutomationProperties.Name="Audio Mixer"
                                     Tag="AudioMixer"
                                     Width="22" Height="22"
@@ -1707,59 +1736,23 @@
                     <Grid x:Name="CollapsedContent"
                           HorizontalAlignment="Stretch"
                           VerticalAlignment="Stretch">
-                        <!-- Claude Code at work without music: the star takes the cover's slot at the cover's size and
-                             turns (pulses yellow while it waits); the turn's time sits where the visualizer would. -->
-                        <Grid x:Name="ClaudeLive"
-                              HorizontalAlignment="Stretch"
-                              VerticalAlignment="Top"
-                              Margin="8,4,8,4"
-                              Visibility="Collapsed"
-                              IsVisibleChanged="ClaudeLive_IsVisibleChanged">
-                            <Viewbox Width="22" Height="22"
-                                     HorizontalAlignment="Left"
-                                     VerticalAlignment="Top"
-                                     RenderTransformOrigin="0.5,0.5">
-                                <Viewbox.RenderTransform>
-                                    <TransformGroup>
-                                        <ScaleTransform x:Name="ClaudeLiveStarScale" ScaleX="1" ScaleY="1"/>
-                                        <RotateTransform x:Name="ClaudeLiveStarRotate" Angle="0"/>
-                                    </TransformGroup>
-                                </Viewbox.RenderTransform>
-                                <Path x:Name="ClaudeLiveStar" Data="{x:Static ctrl:ClaudeGlyph.Data}" Fill="#D97757"/>
+                        <Grid x:Name="OrchestraLive" Margin="8,4,8,4" Visibility="Collapsed"
+                              VerticalAlignment="Top" IsVisibleChanged="OrchestraLive_IsVisibleChanged">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Viewbox Width="22" Height="22">
+                                <Path x:Name="OrchestraLiveIcon" Data="{x:Static ctrl:OrchestraGlyph.Data}"/>
                             </Viewbox>
-                            <!-- What Claude is at ("Thinking", "Writing", "Question"…), centred; a light sweeps over it while it works. -->
-                            <TextBlock x:Name="ClaudeLiveStatus"
-                                       Text=""
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
+                            <TextBlock x:Name="OrchestraLiveStatus" Grid.Column="1" FontSize="12" FontWeight="SemiBold"
                                        FontFamily="{StaticResource MainSystemFont}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis"
-                                       Margin="34,0,34,0">
-                                <TextBlock.Foreground>
-                                    <LinearGradientBrush x:Name="ClaudeLiveStatusShimmer" StartPoint="0,0.5" EndPoint="1,0.5">
-                                        <LinearGradientBrush.RelativeTransform>
-                                            <TranslateTransform x:Name="ClaudeLiveStatusShine" X="-1"/>
-                                        </LinearGradientBrush.RelativeTransform>
-                                        <GradientStop Color="#9EFFFFFF" Offset="0"/>
-                                        <GradientStop Color="#9EFFFFFF" Offset="0.38"/>
-                                        <GradientStop Color="#FFFFFFFF" Offset="0.5"/>
-                                        <GradientStop Color="#9EFFFFFF" Offset="0.62"/>
-                                        <GradientStop Color="#9EFFFFFF" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </TextBlock.Foreground>
-                            </TextBlock>
-                            <TextBlock x:Name="ClaudeLiveText"
-                                       Text=""
-                                       Foreground="#B3FFFFFF"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" Margin="8,0"/>
+                            <TextBlock x:Name="OrchestraLiveElapsed" Grid.Column="2" FontSize="12" FontWeight="SemiBold"
                                        FontFamily="{StaticResource MainSystemFont}"
-                                       Typography.NumeralAlignment="Tabular"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       Margin="30,0,2,0"/>
+                                       Foreground="#B3FFFFFF" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
                         </Grid>
                         <!-- Nothing live: the slim resting notch shows the time and the weather. -->
                         <Grid x:Name="IdleGlance"
@@ -3791,6 +3784,13 @@
                         <ctrl:ControlCenterView x:Name="PeripheralsCenter" Page="Peripherals"/>
                     </Grid>
 
+
+                    <Grid x:Name="OrchestraContent"
+                          Opacity="0" Visibility="Collapsed"
+                          Margin="0,30,0,0"
+                          HorizontalAlignment="Center" VerticalAlignment="Top"
+                          MouseLeftButtonDown="SecondaryContent_Click"
+                          RenderOptions.ClearTypeHint="Enabled"/>
 
                     <Grid x:Name="TimerContent"
                           Opacity="0"

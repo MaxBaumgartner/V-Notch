@@ -59,7 +59,7 @@ public partial class MainWindow
         RefreshPrivacyBreathing();
         StartUpdatePulseAnimation();
         ApplyBubbleMusicSpin();
-        ApplyClaudeLiveMotion();
+        SyncOrchestraLiveClock();
         if (!allowed) StopNotificationDrop();
         RefreshMusicMotionVisibility();
         RefreshCountdownCompleteTextFlash();

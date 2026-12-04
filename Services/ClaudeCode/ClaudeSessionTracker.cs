@@ -199,7 +199,6 @@ internal sealed class ClaudeSessionTracker
                         s.Status = ClaudeSessionStatus.Working;
                         s.TurnStartedUtc = now;
                         s.FinishedUtc = null;
-                        s.Summary = null;
                         s.Activity = s.Tool = null;
                         string prompt = Preview(Str(payload, "prompt"));
                         s.Prompt = prompt.Length > 0 ? prompt : s.Prompt;
@@ -256,7 +255,7 @@ internal sealed class ClaudeSessionTracker
                         s.FinishedUtc = now;
                         s.Activity = s.Tool = null;
                         string reply = Str(payload, "last_assistant_message");
-                        s.Summary = reply.Length > 0 ? Preview(reply) : null;
+                        if (reply.Length > 0) s.Summary = Preview(reply);
                         TakePending(sessionId, released, match: null);
                         finished = s.Clone();
                         break;
