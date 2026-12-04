@@ -140,6 +140,21 @@ public sealed class PeripheralsTabTests
         finally { Loc.SetLanguage(language); }
     }
 
+    [Fact]
+    public void EachButtonCanPlayTheMacroStoredUnderItsOwnSlotButMacroStepsAreNeverSent()
+    {
+        // The Attack Shark app puts the rear side button (slot 8) on its macro as action 12 00 08.
+        var choices = ControlCenterView.MouseButtonChoicesFor(8).ToList();
+        int macro = choices.FindIndex(c => c.Action.Action == X11ButtonAction.Macro);
+        Assert.Equal(new X11ButtonAction(X11ButtonAction.Macro, 0, 8), choices[macro].Action);
+        Assert.Equal(X11ButtonAction.Disabled, choices[macro + 1].Action.Action);
+        Assert.Single(choices, c => c.Action.Action == X11ButtonAction.Macro);
+        Assert.Equal(new X11ButtonAction(X11ButtonAction.Macro, 0, 3), ControlCenterView.MacroOf(3));
+
+        Assert.DoesNotContain((byte)0x09, (IReadOnlySet<byte>)X11Protocol.Sendable);
+        Assert.DoesNotContain((byte)0x10, (IReadOnlySet<byte>)X11Protocol.Sendable);
+    }
+
     private sealed class FakePointer : IPointerSettings
     {
         private PointerValues _values = new(10, true, 3, 500, false);

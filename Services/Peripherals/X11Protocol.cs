@@ -27,7 +27,9 @@ internal static class X11Protocol
 
     /// <summary>
     /// The only reports V-Notch ever sends. Report 0x10 makes the firmware store a bootloader flag and restart into
-    /// its USB bootloader, so nothing outside this list goes out, whatever a caller asks for.
+    /// its USB bootloader, so nothing outside this list goes out, whatever a caller asks for. Macro steps (report 0x09)
+    /// are not on it either: on this firmware they went unconfirmed and left the mouse hanging until the receiver was
+    /// plugged in again. A button plays its stored macro through report 0x08 alone, as the Attack Shark app does it.
     /// </summary>
     public static readonly FrozenSet<byte> Sendable =
         new byte[] { DpiReport, LightingReport, PollingReport, ButtonsReport, ReadGrantReport }.ToFrozenSet();

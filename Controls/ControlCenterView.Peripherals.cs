@@ -458,6 +458,22 @@ public partial class ControlCenterView
         ("Aus", "Off", new(X11ButtonAction.Disabled))
     ];
 
+    /// <summary>
+    /// The choices for one button: the fixed ones, and before "Off" the macro the Attack Shark app stored for this
+    /// button. Its id is the button's slot, as the app writes it; the macro's steps stay as the app put them (V-Notch never
+    /// sends macro reports, see X11Protocol.Sendable).
+    /// </summary>
+    internal static IEnumerable<(string De, string En, X11ButtonAction Action)> MouseButtonChoicesFor(int slot)
+    {
+        foreach (var choice in MouseButtonChoices)
+        {
+            if (choice.Action.Action == X11ButtonAction.Disabled) yield return ("Makro", "Macro", MacroOf(slot));
+            yield return choice;
+        }
+    }
+
+    internal static X11ButtonAction MacroOf(int slot) => new(X11ButtonAction.Macro, 0, (byte)slot);
+
     internal static string MouseActionName(X11ButtonAction action)
     {
         foreach (var (de, en, known) in MouseButtonChoices)
@@ -500,7 +516,7 @@ public partial class ControlCenterView
             MouseRow(names[slot], chip);
             if (_mouseOpenButton != slot || !canChange) continue;
             var choices = new WrapPanel { Margin = new Thickness(MouseLabelWidth, 0, 0, 8) };
-            foreach (var (de, en, choice) in MouseButtonChoices)
+            foreach (var (de, en, choice) in MouseButtonChoicesFor(slot))
             {
                 var option = MouseChip(Say(de, en), selected: choice == action);
                 option.Margin = new Thickness(0, 0, 6, 6);
@@ -519,8 +535,8 @@ public partial class ControlCenterView
         }
         if (!state.ButtonsEditable)
             _mouseRows.Children.Add(MouseHint(Say("Tasten werden für diese Maus nur angezeigt.", "Buttons are only shown for this mouse.")));
-        _mouseRows.Children.Add(MouseHint(Say("Makros bleiben, wie sie in der Attack-Shark-App eingestellt sind.",
-            "Macros stay as set in the Attack Shark app.")));
+        _mouseRows.Children.Add(MouseHint(Say("„Makro“ spielt das Makro, das die Attack-Shark-App für diese Taste gespeichert hat. Makros anlegen und ändern geht nur in der App.",
+            "“Macro” plays the macro the Attack Shark app stored for this button. Macros are made and changed only in the app.")));
     }
 
     private static readonly (string De, string En, X11LightMode Mode)[] MouseLightModes =
