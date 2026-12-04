@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} 今天 {1}",
   "pi.reminder.examTomorrow": "{0} 明天 {1}",
   "pi.reminder.homeworkToday": "今天截止",
+  "pi.reminder.homeworkTomorrow": "明天截止",
   "lesson.minutes": "{0} 分钟",
   "lesson.break": "课间休息",
   "lesson.then": "接下来 {0}",

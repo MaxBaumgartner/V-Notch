@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} اليوم الساعة {1}",
   "pi.reminder.examTomorrow": "{0} غدًا الساعة {1}",
   "pi.reminder.homeworkToday": "مستحق اليوم",
+  "pi.reminder.homeworkTomorrow": "مستحق غدًا",
   "lesson.minutes": "{0} د",
   "lesson.break": "استراحة",
   "lesson.then": "ثم {0}",

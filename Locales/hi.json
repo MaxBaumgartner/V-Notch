@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} आज {1} बजे",
   "pi.reminder.examTomorrow": "{0} कल {1} बजे",
   "pi.reminder.homeworkToday": "आज जमा करना है",
+  "pi.reminder.homeworkTomorrow": "कल देय",
   "lesson.minutes": "{0} मिनट",
   "lesson.break": "ब्रेक",
   "lesson.then": "फिर {0}",

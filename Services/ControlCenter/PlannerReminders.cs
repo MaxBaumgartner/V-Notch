@@ -8,7 +8,7 @@ namespace VNotch.Services.ControlCenter;
 /// <summary>
 /// What a planner dashboard is worth a pill in the closed notch, as reminders with keys that stay the same while
 /// the thing they are about does: a changed or cancelled lesson today or tomorrow, an exam tomorrow (from noon on)
-/// or today, homework due today, someone starting to play one of the user's Roblox games, a failing check on the
+/// or today, homework due today (and from 5 pm the evening before), someone starting to play one of the user's Roblox games, a failing check on the
 /// Pi, and the Pi going out of reach. The shell shows each key once and stays quiet about what is there on its
 /// first look.
 /// </summary>
@@ -18,6 +18,7 @@ internal sealed class PlannerReminders
     internal const int OfflineAfterFailures = 3;
     private static readonly TimeSpan NoonFrom = TimeSpan.FromHours(12);
     private static readonly TimeSpan MorningFrom = TimeSpan.FromHours(6);
+    private static readonly TimeSpan EveningFrom = TimeSpan.FromHours(17);
 
     private readonly Dictionary<string, int> _playing = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _playingSince = new(StringComparer.Ordinal);
@@ -90,6 +91,14 @@ internal sealed class PlannerReminders
                 string title = moodle ? ev.Title[PlannerDashboard.MoodlePrefix.Length..] : ev.Title;
                 string message = moodle ? Loc.Get("pi.dueToday", ev.End) : Loc.Get("pi.reminder.homeworkToday");
                 reminders.Add(new PiReminder($"hausuebung:{ev.Id}:{ymd}", title, message, now));
+            }
+            else if (ev.Kind == PlannerDashboard.HomeworkKind && !today && !ev.Done && local.TimeOfDay >= EveningFrom)
+            {
+                // The evening before: still time to do it.
+                bool moodle = ev.Title.StartsWith(PlannerDashboard.MoodlePrefix, StringComparison.Ordinal);
+                string title = moodle ? ev.Title[PlannerDashboard.MoodlePrefix.Length..] : ev.Title;
+                string message = moodle ? Loc.Get("pi.dueTomorrow", ev.End) : Loc.Get("pi.reminder.homeworkTomorrow");
+                reminders.Add(new PiReminder($"hausuebung:{ev.Id}:{ymd}:morgen", title, message, now));
             }
         }
     }

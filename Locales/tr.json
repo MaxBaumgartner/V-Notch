@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} bugün {1}",
   "pi.reminder.examTomorrow": "{0} yarın {1}",
   "pi.reminder.homeworkToday": "bugün teslim",
+  "pi.reminder.homeworkTomorrow": "yarın teslim",
   "lesson.minutes": "{0} dk",
   "lesson.break": "Teneffüs",
   "lesson.then": "sonra {0}",

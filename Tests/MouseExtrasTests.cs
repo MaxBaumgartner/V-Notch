@@ -65,4 +65,14 @@ public sealed class MouseExtrasTests
         // Starting low: one note.
         Assert.Equal(MouseBatteryAlert.Low, new MouseBatteryAlerts().Next(9, MouseBatteryAlerts.Normal));
     }
+
+    [Theory]
+    [InlineData(29, MouseBatteryAlerts.Normal, true)]
+    [InlineData(4, MouseBatteryAlerts.Normal, true)]
+    [InlineData(30, MouseBatteryAlerts.Normal, false)]
+    [InlineData(12, MouseBatteryAlerts.Charging, false)]
+    [InlineData(100, MouseBatteryAlerts.FullyCharged, false)]
+    [InlineData(-1, MouseBatteryAlerts.Normal, false)]
+    public void TheRestingNotchShowsTheBatteryRingOnlyWhileItRunsLow(int percent, byte status, bool shows) =>
+        Assert.Equal(shows, MouseBatteryAlerts.ShowsRing(percent, status));
 }

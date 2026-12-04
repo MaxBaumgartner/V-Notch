@@ -12,6 +12,12 @@ internal sealed class MouseBatteryAlerts
     /// <summary>The mouse's status byte: running on battery, fully charged, charging.</summary>
     public const byte Normal = 0x01, FullyCharged = 0x02, Charging = 0x03;
 
+    /// <summary>Below this the closed notch shows the battery as a small ring (red from <see cref="LowAt"/> down).</summary>
+    public const int RingBelow = 30;
+
+    /// <summary>Whether the ring shows: running on battery and below <see cref="RingBelow"/>; charging hides it.</summary>
+    public static bool ShowsRing(int percent, byte status) => status == Normal && percent is >= 0 and < RingBelow;
+
     private bool _lowShown, _veryLowShown, _sawCharging;
 
     public MouseBatteryAlert? Next(int percent, byte status)

@@ -148,6 +148,26 @@ public sealed class PlannerDashboardTests
     }
 
     [Fact]
+    public void HomeworkDueTomorrowRemindsFromFiveInTheEveningUnlessDone()
+    {
+        var events = (JsonArray)JsonNode.Parse("""
+            [
+              { "id": "h4", "title": "Aufsatz", "date": "2026-11-04", "start": "08:00", "end": "08:50", "kind": "hausuebung", "repeat": "none" },
+              { "id": "h5", "title": "Abgabe: Lab 4", "date": "2026-11-04", "start": "23:00", "end": "23:59", "kind": "hausuebung", "repeat": "none" },
+              { "id": "h6", "title": "Fertig", "date": "2026-11-04", "start": "08:00", "end": "08:50", "kind": "hausuebung", "repeat": "none", "done": true }
+            ]
+            """)!;
+        var reminders = new PlannerReminders();
+        Assert.DoesNotContain(reminders.Build(null, events, null, null, new DateTimeOffset(Today.AddHours(16.9))), r => r.Key.StartsWith("hausuebung:", StringComparison.Ordinal));
+
+        var evening = reminders.Build(null, events, null, null, new DateTimeOffset(Today.AddHours(18))).Where(r => r.Key.StartsWith("hausuebung:", StringComparison.Ordinal)).ToList();
+        Assert.Equal(new[] { "hausuebung:h4:2026-11-04:morgen", "hausuebung:h5:2026-11-04:morgen" }, evening.Select(r => r.Key));
+        // A Moodle hand-in loses its prefix and says the hour it is due.
+        Assert.Equal(new[] { "Aufsatz", "Lab 4" }, evening.Select(r => r.Title));
+        Assert.Contains("23:59", evening[1].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SomeoneStartingToPlayIsOneReminderPerStretch()
     {
         var reminders = new PlannerReminders();

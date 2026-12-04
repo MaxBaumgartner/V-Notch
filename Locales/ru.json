@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} сегодня в {1}",
   "pi.reminder.examTomorrow": "{0} завтра в {1}",
   "pi.reminder.homeworkToday": "сдать сегодня",
+  "pi.reminder.homeworkTomorrow": "сдать завтра",
   "lesson.minutes": "{0} мин",
   "lesson.break": "Перемена",
   "lesson.then": "затем {0}",

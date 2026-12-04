@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} vandaag om {1}",
   "pi.reminder.examTomorrow": "{0} morgen om {1}",
   "pi.reminder.homeworkToday": "vandaag inleveren",
+  "pi.reminder.homeworkTomorrow": "morgen in te leveren",
   "lesson.minutes": "{0} min",
   "lesson.break": "Pauze",
   "lesson.then": "daarna {0}",

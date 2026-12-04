@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} hôm nay lúc {1}",
   "pi.reminder.examTomorrow": "{0} ngày mai lúc {1}",
   "pi.reminder.homeworkToday": "hạn hôm nay",
+  "pi.reminder.homeworkTomorrow": "hạn ngày mai",
   "lesson.minutes": "{0} phút",
   "lesson.break": "Giờ nghỉ",
   "lesson.then": "tiếp theo {0}",

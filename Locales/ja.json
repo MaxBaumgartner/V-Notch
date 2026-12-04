@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} 今日 {1}",
   "pi.reminder.examTomorrow": "{0} 明日 {1}",
   "pi.reminder.homeworkToday": "今日が期限",
+  "pi.reminder.homeworkTomorrow": "明日締め切り",
   "lesson.minutes": "{0} 分",
   "lesson.break": "休み時間",
   "lesson.then": "次は {0}",

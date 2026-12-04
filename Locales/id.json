@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} hari ini pukul {1}",
   "pi.reminder.examTomorrow": "{0} besok pukul {1}",
   "pi.reminder.homeworkToday": "tenggat hari ini",
+  "pi.reminder.homeworkTomorrow": "jatuh tempo besok",
   "lesson.minutes": "{0} mnt",
   "lesson.break": "Istirahat",
   "lesson.then": "lalu {0}",

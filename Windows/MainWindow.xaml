@@ -1773,22 +1773,29 @@
                                        Foreground="White"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"/>
-                            <StackPanel x:Name="IdleWeather"
-                                        Orientation="Horizontal"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center"
-                                        Visibility="Collapsed">
-                                <ContentControl x:Name="IdleWeatherIcon"
-                                                Width="15" Height="15"
-                                                Margin="0,0,5,0"
-                                                VerticalAlignment="Center"
-                                                Focusable="False"/>
-                                <TextBlock x:Name="IdleWeatherTemp"
-                                           FontSize="12.5"
-                                           FontWeight="SemiBold"
-                                           FontFamily="{StaticResource MainSystemFont}"
-                                           Foreground="#D9FFFFFF"
-                                           VerticalAlignment="Center"/>
+                            <!-- This fork: the mouse's battery as a small ring, only while it runs low (MainWindow.Peripherals). -->
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Grid x:Name="IdleMouseBattery" Width="14" Height="14" Margin="0,0,7,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <Ellipse Stroke="#33FFFFFF" StrokeThickness="2"/>
+                                    <Path x:Name="IdleMouseBatteryArc" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Border Width="4" Height="6" CornerRadius="2" Background="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                                <StackPanel x:Name="IdleWeather"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            Visibility="Collapsed">
+                                    <ContentControl x:Name="IdleWeatherIcon"
+                                                    Width="15" Height="15"
+                                                    Margin="0,0,5,0"
+                                                    VerticalAlignment="Center"
+                                                    Focusable="False"/>
+                                    <TextBlock x:Name="IdleWeatherTemp"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               FontFamily="{StaticResource MainSystemFont}"
+                                               Foreground="#D9FFFFFF"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
                     </Grid>

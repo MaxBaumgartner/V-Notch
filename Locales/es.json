@@ -1337,6 +1337,7 @@
   "pi.reminder.examToday": "{0} hoy a las {1}",
   "pi.reminder.examTomorrow": "{0} mañana a las {1}",
   "pi.reminder.homeworkToday": "vence hoy",
+  "pi.reminder.homeworkTomorrow": "vence mañana",
   "lesson.minutes": "{0} min",
   "lesson.break": "Recreo",
   "lesson.then": "después {0}",

@@ -59,6 +59,7 @@ public partial class MainWindow
     private void OnMouseBatteryReported(int percent, byte status) => Dispatcher.BeginInvoke(() =>
     {
         if (_cleanedUp) return;
+        UpdateMouseBatteryRing(percent, status);
         // Charging makes a waiting low-battery note pointless.
         if (status == MouseBatteryAlerts.Charging && _pendingMouseAlert is MouseBatteryAlert.Low or MouseBatteryAlert.VeryLow) _pendingMouseAlert = null;
         if (_mouseAlerts.Next(percent, status) is not { } alert) return;
@@ -95,6 +96,37 @@ public partial class MainWindow
             _mouseAlertTimer?.Stop();
         }
         else _mouseAlertTimer?.Start();
+    }
+
+    /// <summary>The ring in the resting notch: shown below 30 % on battery, its arc as full as the battery, red from 15 %.</summary>
+    private void UpdateMouseBatteryRing(int percent, byte status)
+    {
+        if (!MouseBatteryAlerts.ShowsRing(percent, status))
+        {
+            IdleMouseBattery.Visibility = Visibility.Collapsed;
+            return;
+        }
+        IdleMouseBatteryArc.Data = MouseBatteryArc(percent / 100.0, IdleMouseBattery.Width, IdleMouseBatteryArc.StrokeThickness);
+        IdleMouseBatteryArc.Stroke = percent <= MouseBatteryAlerts.LowAt ? LowBatteryBrush : FairBatteryBrush;
+        IdleMouseBattery.Visibility = Visibility.Visible;
+    }
+
+    private static readonly Brush LowBatteryBrush = Frozen(Color.FromRgb(0xFF, 0x6B, 0x6B));
+    private static readonly Brush FairBatteryBrush = Frozen(Color.FromRgb(0xFF, 0xB3, 0x40));
+
+
+    /// <summary>A clockwise arc from twelve o'clock covering <paramref name="fraction"/> of a circle inside a square of <paramref name="size"/>.</summary>
+    internal static Geometry MouseBatteryArc(double fraction, double size, double thickness)
+    {
+        fraction = Math.Clamp(fraction, 0.02, 0.999);
+        double r = (size - thickness) / 2, c = size / 2, angle = fraction * 2 * Math.PI;
+        var start = new Point(c, c - r);
+        var end = new Point(c + r * Math.Sin(angle), c - r * Math.Cos(angle));
+        var figure = new PathFigure { StartPoint = start, IsClosed = false, IsFilled = false };
+        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, fraction > 0.5, SweepDirection.Clockwise, true));
+        var geometry = new PathGeometry([figure]);
+        geometry.Freeze();
+        return geometry;
     }
 
     /// <summary>A battery outline, filled a little and red when low, full and green when charged.</summary>
