@@ -5,6 +5,7 @@ internal sealed record OrchestraRun(string Id, string Provider, string Model, st
 {
     public string? WorkingDirectory { get; init; }
     public string? Account { get; init; }
+    public string? Effort { get; init; }
     public string? ChatAccount { get; init; }
     public string? FallbackFrom { get; init; }
     public string? Supervisor { get; init; }

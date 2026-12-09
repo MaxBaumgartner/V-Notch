@@ -54,6 +54,7 @@ public partial class MainWindow
         ClaudeNotification.MouseLeave += (_, _) => ResumeAllowancePill();
         ClaudeCenter.SessionOpened += OnClaudeSessionOpened;
         ClaudeCenter.KeyboardInputRequested += OnClaudeKeyboardInputRequested;
+        ClaudeCenter.AgentsAppRequested += OpenAgentsApp;
         ClaudeCenter.ScreenshotRequested += OnClaudeScreenshotRequested;
         _claudeTracker.Changed += OnClaudeSessionsChanged;
         _claudeTracker.TurnFinished += OnClaudeTurnFinished;
@@ -113,6 +114,7 @@ public partial class MainWindow
         ClaudeCenter.AllowanceDataChanged -= CheckAllowanceAlerts;
         ClaudeCenter.SessionOpened -= OnClaudeSessionOpened;
         ClaudeCenter.KeyboardInputRequested -= OnClaudeKeyboardInputRequested;
+        ClaudeCenter.AgentsAppRequested -= OpenAgentsApp;
         ClaudeCenter.ScreenshotRequested -= OnClaudeScreenshotRequested;
         DisposeClaudeShots();
         if (_claudeTracker != null)
@@ -303,7 +305,7 @@ public partial class MainWindow
         if (IsOrchestraPillShown || _isOrchestraPeek || IsClaudeDonePillShown)
         {
             if (_claudeDoneShownId is { } sessionId) ForgetClaudeDone(sessionId);
-            _transitionCoordinator.RequestView(NotchView.Orchestra, "OrchestraPill");
+            _transitionCoordinator.RequestView(NotchView.Claude, "OrchestraPill");
             return true;
         }
         if (IsScriptJobPillShown)

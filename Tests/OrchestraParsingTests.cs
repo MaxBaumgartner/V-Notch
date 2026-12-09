@@ -43,6 +43,24 @@ public sealed class OrchestraParsingTests
     }
 
     [Fact]
+    public void ReadsEffortFromWorkerAndLog()
+    {
+        var worker = JsonSerializer.SerializeToElement(new
+        {
+            id = "codex-1-ab12", provider = "codex", model = "gpt-6.2-sol", title = "Build", project = "Example",
+            startedAt = Now, pid = 42, effort = "xhigh"
+        });
+        var log = JsonSerializer.SerializeToElement(new
+        {
+            ts = Now, provider = "chat", model = "gpt-6-2", title = "Build", project = "Example", durationSec = 60, exit = 0,
+            effort = "high"
+        });
+
+        Assert.Equal("xhigh", OrchestraParsing.ParseWorker(worker)!.Effort);
+        Assert.Equal("high", OrchestraParsing.ParseLog(log, "log-0")!.Effort);
+    }
+
+    [Fact]
     public void WorkerMustStartAfterBootAndMatchTheLivePid()
     {
         var worker = OrchestraParsing.ParseWorker(JsonSerializer.SerializeToElement(new

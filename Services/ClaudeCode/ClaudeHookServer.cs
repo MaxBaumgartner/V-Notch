@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using VNotch.Services.Agents;
 
 namespace VNotch.Services.ClaudeCode;
 
@@ -38,6 +39,9 @@ internal sealed class ClaudeHookServer : IDisposable
 
     /// <summary>The port in use; 0 asks Windows for a free one (tests).</summary>
     public int Port { get; private set; }
+
+    /// <summary>Executes the Agents app's actions; null answers them with 404.</summary>
+    internal IAgentsActions? AgentsActions { get; set; }
 
     /// <summary>False when the port was taken (another V-Notch instance, for one).</summary>
     public bool IsListening { get; private set; }
@@ -112,7 +116,12 @@ internal sealed class ClaudeHookServer : IDisposable
                 int status = 404;
                 string body = ClaudeSessionTracker.NoDecision;
                 // Claude Code sends JSON; a web page can't without a preflight we never answer.
-                if (request.Method == "POST" && request.Path == HookPath &&
+                if (request.Method == "POST" && request.Path == AgentsActionRouter.Path &&
+                    request.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+                {
+                    (status, body) = await HandleAgentsActionAsync(request).WaitAsync(ct).ConfigureAwait(false);
+                }
+                else if (request.Method == "POST" && request.Path == HookPath &&
                     request.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
                 {
                     status = 200;
@@ -144,7 +153,29 @@ internal sealed class ClaudeHookServer : IDisposable
         }
     }
 
-    internal sealed record HttpRequest(string Method, string Path, string ContentType, byte[] Body);
+    /// <summary>Checks the token the Agents app copied from agents.json, then runs the action.</summary>
+    private async Task<(int Status, string Body)> HandleAgentsActionAsync(HttpRequest request)
+    {
+        if (AgentsActions is not { } actions) return (404, ErrorBody("Agents actions are off"));
+        if (request.AgentsToken is not { } token ||
+            !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(actions.Token)))
+            return (403, ErrorBody("Forbidden"));
+        var payload = TryParse(request.Body);
+        string? kind = (payload?["kind"] as JsonValue)?.TryGetValue(out string? k) == true ? k : null;
+        string? id = (payload?["id"] as JsonValue)?.TryGetValue(out string? i) == true ? i : null;
+        if (kind is not ("focus" or "transcript" or "stop") || string.IsNullOrWhiteSpace(id))
+            return (400, ErrorBody("Unknown action"));
+        var result = await actions.RunAsync(kind, id).ConfigureAwait(false);
+        return (result.Status, result.Error == null ? "{}" : ErrorBody(result.Error));
+    }
+
+    private static string ErrorBody(string message) => new JsonObject { ["error"] = message }.ToJsonString();
+
+    internal sealed record HttpRequest(string Method, string Path, string ContentType, byte[] Body)
+    {
+        public string? AgentsToken { get; init; }
+    }
 
     internal static async Task<HttpRequest?> ReadRequestAsync(Stream stream, CancellationToken ct)
     {
@@ -168,6 +199,7 @@ internal sealed class ClaudeHookServer : IDisposable
         if (requestLine.Length < 2) return null;
 
         string contentType = "";
+        string? agentsToken = null;
         int contentLength = 0;
         bool chunked = false;
         for (int i = 1; i < lines.Length; i++)
@@ -177,6 +209,7 @@ internal sealed class ClaudeHookServer : IDisposable
             string name = lines[i][..colon].Trim();
             string value = lines[i][(colon + 1)..].Trim();
             if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)) contentType = value;
+            else if (name.Equals("X-Agents-Token", StringComparison.OrdinalIgnoreCase)) agentsToken = value;
             else if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) int.TryParse(value, out contentLength);
             else if (name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase))
                 chunked = value.Contains("chunked", StringComparison.OrdinalIgnoreCase);
@@ -208,7 +241,7 @@ internal sealed class ClaudeHookServer : IDisposable
         string path = requestLine[1];
         int query = path.IndexOf('?');
         if (query >= 0) path = path[..query];
-        return new HttpRequest(requestLine[0].ToUpperInvariant(), path, contentType, body);
+        return new HttpRequest(requestLine[0].ToUpperInvariant(), path, contentType, body) { AgentsToken = agentsToken };
     }
 
     private static async Task<byte[]?> ReadChunkedAsync(Stream stream, MemoryStream pending, byte[] buffer, CancellationToken ct)
@@ -249,7 +282,13 @@ internal sealed class ClaudeHookServer : IDisposable
     private static async Task WriteResponseAsync(Stream stream, int status, string body, CancellationToken ct)
     {
         byte[] payload = Encoding.UTF8.GetBytes(body);
-        string reason = status == 200 ? "OK" : "Not Found";
+        string reason = status switch
+        {
+            200 => "OK",
+            400 => "Bad Request",
+            403 => "Forbidden",
+            _ => "Not Found"
+        };
         string header = $"HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {payload.Length}\r\nConnection: close\r\n\r\n";
         await stream.WriteAsync(Encoding.ASCII.GetBytes(header), ct).ConfigureAwait(false);
         await stream.WriteAsync(payload, ct).ConfigureAwait(false);

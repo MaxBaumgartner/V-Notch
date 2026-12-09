@@ -856,7 +856,7 @@ public partial class MainWindow
             var target = _bubbleClaudeSessions.FirstOrDefault(s => s.Id == id);
             CloseBubble();
             if (target == null || !ClaudeSessionWindow.TryActivate(target.Id, target.Title))
-                _transitionCoordinator.RequestView(NotchView.Orchestra, "ActivityBubbleList");
+                _transitionCoordinator.RequestView(NotchView.Claude, "ActivityBubbleList");
         };
         _bubbleListRows.Add((id, star, name, status, time));
         return row;
@@ -902,7 +902,7 @@ public partial class MainWindow
         {
             case LiveActivity.Claude:
                 if (_bubbleClaudeSessions.FirstOrDefault() is not { } session || !ClaudeSessionWindow.TryActivate(session.Id, session.Title))
-                    _transitionCoordinator.RequestView(NotchView.Orchestra, "ActivityBubble");
+                    _transitionCoordinator.RequestView(NotchView.Claude, "ActivityBubble");
                 break;
             case LiveActivity.Music:
                 _transitionCoordinator.RequestView(NotchView.Media, "ActivityBubble");

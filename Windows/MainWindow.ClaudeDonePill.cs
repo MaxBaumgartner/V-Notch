@@ -75,7 +75,7 @@ public partial class MainWindow
         if (_claudeDone.Count == 0) return;
         var note = _claudeDone[^1];
         ShowNotchPill(note.Name, Loc.Get("control.claude.done") + " ✓", appIcon: OrchestraPillIcon, isClaude: false,
-            tap: null, doneSessionId: note.SessionId, accent: Controls.OrchestraGraphView.ClaudeStatusBrush(ClaudeSessionStatus.Done),
+            tap: null, doneSessionId: note.SessionId, accent: Controls.ClaudeStatusColors.Of(ClaudeSessionStatus.Done),
             duration: note.Until - now);
     }
 

@@ -6,6 +6,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using VNotch.Services.Agents;
 using VNotch.Services.ClaudeCode;
 using Xunit;
 
@@ -80,6 +82,68 @@ public class ClaudeHookServerTests
 
         Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
         Assert.Empty(tracker.GetSessions());
+    }
+
+    private sealed class FakeAgents : IAgentsActions
+    {
+        public string Token => "tok";
+        public List<(string Kind, string Id)> Calls { get; } = [];
+        public AgentsActionResult Result { get; set; } = AgentsActionResult.Ok;
+
+        public Task<AgentsActionResult> RunAsync(string kind, string id)
+        {
+            Calls.Add((kind, id));
+            return Task.FromResult(Result);
+        }
+    }
+
+    private static async Task<(System.Net.HttpStatusCode Status, string Body)> PostAgentsAsync(FakeAgents agents, string body, string? token)
+    {
+        using var server = new ClaudeHookServer(new ClaudeSessionTracker(), port: 0) { AgentsActions = agents };
+        server.Start();
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{server.Port}{AgentsActionRouter.Path}") { Content = Json(body) };
+        if (token != null) request.Headers.Add("X-Agents-Token", token);
+        using var response = await http.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AgentsAction_MissingTokenReturns403()
+    {
+        var agents = new FakeAgents();
+        var (status, _) = await PostAgentsAsync(agents, """{"kind":"stop","id":"codex-1"}""", token: null);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, status);
+        (status, _) = await PostAgentsAsync(agents, """{"kind":"stop","id":"codex-1"}""", token: "wrong");
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, status);
+        Assert.Empty(agents.Calls);
+    }
+
+    [Fact]
+    public async Task AgentsAction_RoutesKindAndId()
+    {
+        var agents = new FakeAgents();
+        var (status, _) = await PostAgentsAsync(agents, """{"kind":"focus","id":"c1"}""", "tok");
+        Assert.Equal(System.Net.HttpStatusCode.OK, status);
+        Assert.Equal([("focus", "c1")], agents.Calls);
+    }
+
+    [Fact]
+    public async Task AgentsAction_UnknownIdReturns404()
+    {
+        var agents = new FakeAgents { Result = new AgentsActionResult(404, "Already finished") };
+        var (status, body) = await PostAgentsAsync(agents, """{"kind":"stop","id":"gone"}""", "tok");
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, status);
+        Assert.Equal("Already finished", JsonNode.Parse(body)!["error"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AgentsAction_RejectsUnknownKind400()
+    {
+        var agents = new FakeAgents();
+        var (status, _) = await PostAgentsAsync(agents, """{"kind":"delete","id":"c1"}""", "tok");
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, status);
+        Assert.Empty(agents.Calls);
     }
 
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");

@@ -426,9 +426,8 @@ public partial class MainWindow
             (_isSchoolView && item == SchoolIconButton) ||
             (_isRobloxView && item == RobloxIconButton) ||
             (_isPeripheralsView && item == PeripheralsIconButton) ||
-            (IsOrchestraView && item == OrchestraIconButton) ||
             (_isAiUsageView && item == AiUsageIconButton) ||
-            (!_isAudioView && !_isTimerView && !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView && !_isPeripheralsView && !IsOrchestraView && item == HomeIconButton))
+            (!_isAudioView && !_isTimerView && !_isSecondaryView && !_isCameraView && !_isAiUsageView && !_isClaudeView && !_isPiView && !_isSchoolView && !_isRobloxView && !_isPeripheralsView && item == HomeIconButton))
         {
             targetOpacity = 1.0;
         }
@@ -601,14 +600,13 @@ public partial class MainWindow
             (_isPiView && !visibleTokens.Contains("Pi")) ||
             (_isSchoolView && !visibleTokens.Contains("School")) ||
             (_isRobloxView && !visibleTokens.Contains("Roblox")) ||
-            (_isPeripheralsView && !visibleTokens.Contains("Peripherals")) ||
-            (_transitionCoordinator.TargetView == NotchView.Orchestra && !visibleTokens.Contains("Orchestra")))
-
+            (_isPeripheralsView && !visibleTokens.Contains("Peripherals")))
         {
             NavigateToNotchView(NotchView.Media);
         }
 
-        ApplyOrchestraSetting(visibleTokens.Contains("Orchestra"));
+        // Orchestra's data feeds the Claude tab's worker pills and the Agents app; it no longer has a tab of its own.
+        ApplyOrchestraSetting(true);
         ResetAllNavTabTransforms();
         UpdateNavIconsActiveState();
     }

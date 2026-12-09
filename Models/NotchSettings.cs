@@ -214,7 +214,7 @@ public partial class NotchSettings : IJsonOnDeserialized
     public bool TrackCodexUsage { get; set; } = true;
     public bool TrackClaudeUsage { get; set; } = true;
     public string CodexUsageExecutable { get; set; } = "";
-    internal const string DefaultVisibleNavTabs = "Media,Secondary,Timer,Orchestra,Claude,Pi,School,AudioMixer,Camera";
+    internal const string DefaultVisibleNavTabs = "Media,Secondary,Timer,Claude,Pi,School,AudioMixer,Camera";
     public string NavTabOrder { get; set; } = DefaultVisibleNavTabs + ",AiUsage";
     public string VisibleNavTabs { get; set; } = DefaultVisibleNavTabs;
     // Windows notifications mirrored as a pill in the closed notch; apps listed here ("|"-separated app ids) stay out.

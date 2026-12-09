@@ -60,6 +60,7 @@ internal static partial class OrchestraParsing
         {
             WorkingDirectory = FullPath(Text(root, "dir") ?? Text(root, "cwd")),
             Account = Identifier(root, "account"),
+            Effort = Display(root, "effort"),
             ChatAccount = Identifier(root, "chatAccount"),
             FallbackFrom = Display(root, "fallbackFrom"),
             Supervisor = Display(root, "supervisor"),

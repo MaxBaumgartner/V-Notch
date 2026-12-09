@@ -50,7 +50,7 @@ public partial class MainWindow
     {
         var open = new GlassClipGrid { Name = "OpenShellContent", Opacity = 0, UseLayoutRounding = false };
         FrameworkElement[] elements = [ExpandedContent, TimerContent, SecondaryContent, CameraContent,
-            ClaudeContent, PiContent, SchoolContent, RobloxContent, PeripheralsContent, OrchestraContent, AudioContent,
+            ClaudeContent, PiContent, SchoolContent, RobloxContent, PeripheralsContent, AudioContent,
             NavIconsPanel, NavIconsBackground, SharedSettingsHost,
             SystemBackdrop, HomeBackdrop, SchoolBackdrop, RobloxBackdrop, PeripheralsBackdrop, ClaudeBackdrop];
         foreach (var element in elements)

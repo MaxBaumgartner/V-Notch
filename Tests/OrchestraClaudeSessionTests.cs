@@ -18,7 +18,7 @@ namespace VNotch.Tests;
 public sealed class OrchestraClaudeSessionTests
 {
     [Fact]
-    public void ClaudeHooksDriveTheCompactPillAndGraph() => SharedStaTestRunner.RunAsync(async ct =>
+    public void ClaudeHooksDriveTheCompactPillAndClaudeTab() => SharedStaTestRunner.RunAsync(async ct =>
     {
         await using var fixture = Create();
         using var transcript = new TemporaryTranscript();
@@ -47,7 +47,7 @@ public sealed class OrchestraClaudeSessionTests
             await WpfFrameWaiter.UntilAsync(() => window.OrchestraLive.IsVisible && window.OrchestraLiveStatus.Text.Length > 0,
                 "Orchestra running pill", ct);
             Assert.Equal(Loc.Get("claude.status.thinking"), window.OrchestraLiveStatus.Text);
-            Assert.Equal(NotchView.Orchestra, Invoke(window, "DetermineTargetExpandedView"));
+            Assert.Equal(NotchView.Claude, Invoke(window, "DetermineTargetExpandedView"));
             window.UpdateLayout();
             var elapsed = window.OrchestraLiveElapsed;
             var elapsedBounds = elapsed.TransformToAncestor(window.NotchBorder).TransformBounds(new Rect(elapsed.RenderSize));
@@ -55,26 +55,10 @@ public sealed class OrchestraClaudeSessionTests
             Capture(window.NotchWrapper, "working-pill");
 
             Invoke(window, "ExpandNotch", null, null, NotchView.Compact);
-            await WaitFor(NotchView.Orchestra);
-            await WpfFrameWaiter.UntilAsync(() => Labels(window.OrchestraContent).Any(t => t.Contains("Context 307k")),
-                "Claude transcript context", ct);
-            Assert.Contains("Rückblick auf gestern · AI", Labels(window.OrchestraContent));
-            Assert.Contains("The previous checks passed.", Labels(window.OrchestraContent));
-            var stats = Assert.Single(Labels(window.OrchestraContent), t => t.Contains("Context 307k"));
-            Assert.Contains("of 5-h limit", stats);
-            Assert.DoesNotContain("–", stats);
+            await WaitFor(NotchView.Claude);
+            var openAgents = Assert.Single(Visuals(window.ClaudeContent).OfType<Button>(), b => Equals(b.Tag, "open-agents"));
+            Assert.True(openAgents.IsVisible);
             Capture(window.NotchBorder, "working-panel");
-
-            var sessions = Assert.Single(Visuals(window.OrchestraContent).OfType<Button>(), b =>
-                AutomationProperties.GetName(b) == "+1");
-            sessions.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            window.UpdateLayout();
-            Assert.Contains("Claude sessions · 2", Labels(window.OrchestraContent));
-            Assert.Contains("Notes", Labels(window.OrchestraContent));
-            Capture(window.NotchBorder, "session-details");
-            var back = Assert.Single(Visuals(window.OrchestraContent).OfType<Button>(), b =>
-                AutomationProperties.GetName(b) == "Back to Orchestra");
-            back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             window.SetDebugViewLock(false);
             Assert.True(coordinator.RequestView(NotchView.Compact, "Orchestra test"));
@@ -85,12 +69,7 @@ public sealed class OrchestraClaudeSessionTests
                 "Orchestra done pill", ct);
             Capture(window.NotchWrapper, "done-pill");
             Assert.Equal(true, Invoke(window, "TryHandleNotificationTap"));
-            await WaitFor(NotchView.Orchestra);
-            await WpfFrameWaiter.UntilAsync(() => Labels(window.OrchestraContent).Contains("Done ✓"),
-                "finished Claude node", ct);
-            Assert.Contains("The build and targeted tests passed.", Labels(window.OrchestraContent));
-            await WpfFrameWaiter.UntilAsync(() => Labels(window.OrchestraContent).Any(t => t.Contains("Context 307k")),
-                "finished Claude transcript context", ct);
+            await WaitFor(NotchView.Claude);
             Capture(window.NotchBorder, "done-panel");
         }
         finally { AnimationConfig.SetReduceMotion(reduced); }
@@ -107,7 +86,9 @@ public sealed class OrchestraClaudeSessionTests
             $"{view} settled", ct);
     });
 
-    private static IEnumerable<string> Labels(DependencyObject root) => Visuals(root).OfType<TextBlock>().Select(t => t.Text);
+    // A TextBlock built from runs keeps Text empty; read its runs then.
+    private static IEnumerable<string> Labels(DependencyObject root) => Visuals(root).OfType<TextBlock>()
+        .Select(t => t.Text.Length > 0 ? t.Text : new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text);
 
     private static IEnumerable<DependencyObject> Visuals(DependencyObject root)
     {

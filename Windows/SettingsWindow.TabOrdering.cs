@@ -125,7 +125,7 @@ public partial class SettingsWindow
         }
     }
 
-    private static readonly string[] SupportedNavTabKeys = [NavTabMedia, "Secondary", "Timer", "AudioMixer", "Camera", "AiUsage", "Claude", "Pi", "School", "Orchestra"];
+    private static readonly string[] SupportedNavTabKeys = [NavTabMedia, "Secondary", "Timer", "AudioMixer", "Camera", "AiUsage", "Claude", "Pi", "School"];
 
     internal static List<string> ResolveFullNavTabOrder(string? rawOrder, IEnumerable<string>? knownKeys = null)
     {
@@ -164,8 +164,7 @@ public partial class SettingsWindow
             ["Pi"] = ("nav.pi", CreateFrozenGeometry(PiGlyph.PathData)),
             ["School"] = ("nav.school", CreateFrozenGeometry(SchoolGlyph.PathData)),
             ["Roblox"] = ("nav.roblox", CreateFrozenGeometry(RobloxGlyph.PathData)),
-            ["Peripherals"] = ("nav.peripherals", CreateFrozenGeometry(PeripheralsGlyph.PathData)),
-            ["Orchestra"] = (null, OrchestraGlyph.Data)
+            ["Peripherals"] = ("nav.peripherals", CreateFrozenGeometry(PeripheralsGlyph.PathData))
         };
 
     private static Geometry CreateFrozenGeometry(string pathData)

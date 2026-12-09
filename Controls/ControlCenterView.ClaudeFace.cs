@@ -43,7 +43,10 @@ public partial class ControlCenterView
     private FrameworkElement _accountStar = null!, _accountBackStar = null!;
     private Border _accountStatusDot = null!, _nextAccount = null!, _accountNotice = null!, _accountNoticeMark = null!;
     private TextBlock _accountNoticeText = null!;
-    private Button _accountExpand = null!, _accountClose = null!;
+    private Button _accountExpand = null!, _accountClose = null!, _agentsButton = null!;
+
+    /// <summary>The Agents chip next to the meters was clicked: open the Agents app.</summary>
+    public event Action? AgentsAppRequested;
     private readonly TranslateTransform _nextAccountShift = new();
     private readonly Dictionary<CodexAccount, AccountRow> _accountRowBySlot = new();
     private AccountRow _claudeAccountRow = null!;
@@ -164,9 +167,19 @@ public partial class ControlCenterView
         layers.Margin = new Thickness(0, 0, 6, 0);
         toggleContent.Children.Add(layers);
         toggleContent.Children.Add(_accountCount);
-        _accountExpand = AccountButton(toggleContent, 57, 31, 20);
+        _accountExpand = AccountButton(toggleContent, 57, 29, 20);
         _accountExpand.Click += (_, _) => SetAccountsOpen(true);
-        PlaceAccount(_accountFront, _accountExpand, 547, 116);
+        // The Agents app (all agents, limits and today's runs) opens from here; it replaced the Agents tab.
+        var agentsIcon = new Viewbox
+        {
+            Width = 14, Height = 14, HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new Path { Data = OrchestraGlyph.Data, Fill = AccountWhite }
+        };
+        _agentsButton = AccountButton(agentsIcon, 57, 29, 20);
+        _agentsButton.Tag = "open-agents";
+        _agentsButton.Margin = new Thickness(0, 6, 0, 0);
+        _agentsButton.Click += (_, _) => AgentsAppRequested?.Invoke();
+        PlaceAccount(_accountFront, new StackPanel { Children = { _accountExpand, _agentsButton } }, 547, 98);
 
         _accountBackStar = AccountStar(20);
         PlaceAccount(_accountBack, _accountBackStar, 17, 14);
@@ -239,6 +252,8 @@ public partial class ControlCenterView
         ((TextBlock)_accountBack.Children[3]).Text = weekLabel;
         AutomationProperties.SetName(_accountExpand, Say("Alle Tariflimits anzeigen", "Show all plan limits"));
         AutomationProperties.SetName(_accountClose, Say("Nur Claude anzeigen", "Show Claude only"));
+        AutomationProperties.SetName(_agentsButton, Say("Agents öffnen", "Open Agents"));
+        _agentsButton.ToolTip = Say("Agents öffnen", "Open Agents");
 
         _accountTitle.Text = session?.Name ?? "Claude";
         bool sameSession = session != null && session.Id == _faceSessionId;

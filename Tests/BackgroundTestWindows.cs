@@ -13,8 +13,14 @@ internal static class BackgroundTestWindows
 
     // CodexAccounts caches this setting, so establish it before any test constructs a window or watcher.
     [ModuleInitializer]
-    internal static void IsolateOrchestra() =>
+    internal static void IsolateOrchestra()
+    {
         Environment.SetEnvironmentVariable("ORCHESTRA_STATE_DIR", OrchestraDirectory);
+        // Test windows publish agents.json too; the live Agents app must never see their data.
+        // Not inside OrchestraDirectory: tests delete that folder while a window may still be writing.
+        Environment.SetEnvironmentVariable("VNOTCH_AGENTS_SNAPSHOT",
+            Path.Combine(Path.GetTempPath(), "vnotch-agents-" + Guid.NewGuid().ToString("N") + ".json"));
+    }
 
     private const int GwlExStyle = -20;
     private const int BackgroundStyles = 0x08000000 | 0x00000080 | 0x00000020; // NOACTIVATE, TOOLWINDOW, TRANSPARENT
