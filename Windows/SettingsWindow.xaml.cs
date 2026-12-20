@@ -334,6 +334,7 @@ public partial class SettingsWindow : Window
         HelloGreetingCheck.IsChecked = _settings.EnableHelloGreeting;
         HideOnExclusiveFullscreenCheck.IsChecked = _settings.HideOnExclusiveFullscreen;
         HideOnWindowedFullscreenCheck.IsChecked = _settings.HideOnWindowedFullscreen;
+        GameModeCheck.IsChecked = _settings.GameMode;
         IdleAutoHideCheck.IsChecked = _settings.EnableIdleAutoHide;
         IdleAutoHideDelaySlider.Value = Math.Max(IdleAutoHideDelaySlider.Minimum, _settings.IdleAutoHideDelay / 1000.0);
         IdleAutoHideDelaySlider.IsEnabled = _settings.EnableIdleAutoHide;
@@ -474,6 +475,7 @@ public partial class SettingsWindow : Window
         TooltipHelper.SetLocalizedTooltip(YouTubeApiCheck, "tooltip.youtubeApi");
         TooltipHelper.SetLocalizedTooltip(HideOnExclusiveFullscreenCheck, "tooltip.hideExclusiveFs");
         TooltipHelper.SetLocalizedTooltip(HideOnWindowedFullscreenCheck, "tooltip.hideWindowedFs");
+        TooltipHelper.SetLocalizedTooltip(GameModeCheck, "tooltip.gameMode");
         TooltipHelper.SetLocalizedTooltip(MusicNotifyCheck, "tooltip.musicNotify");
         TooltipHelper.SetLocalizedTooltip(SystemNotifyCheck, "tooltip.systemNotify");
         TooltipHelper.SetLocalizedTooltip(AutoDismissNotifyCheck, "tooltip.autoDismissNotify");
@@ -755,6 +757,8 @@ public partial class SettingsWindow : Window
         HideOnExclusiveFullscreenHint.Text = Loc.Get("settings.hideExclusiveFs.hint");
         HideOnWindowedFullscreenCheck.Content = Loc.Get("settings.hideWindowedFs");
         HideOnWindowedFullscreenHint.Text = Loc.Get("settings.hideWindowedFs.hint");
+        GameModeCheck.Content = Loc.Get("settings.gameMode");
+        GameModeHint.Text = Loc.Get("settings.gameMode.hint");
         MusicNotifyCheck.Content = Loc.Get("settings.musicNotify");
         MusicNotifyHint.Text = Loc.Get("settings.musicNotify.hint");
         SystemNotifyCheck.Content = Loc.Get("settings.systemNotify");

@@ -132,6 +132,8 @@ internal sealed class DedicatedKeyboardHook : IDisposable
             try
             {
                 Dispatcher = Dispatcher.CurrentDispatcher;
+                // Every key press waits for this thread, games included.
+                ProcessBackgroundMode.KeepHookThreadFast();
                 bool installed = _hook.Install();
                 if (!installed) InstallationError = _hook.InstallationError;
                 ready.TrySetResult();

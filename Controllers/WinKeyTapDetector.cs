@@ -16,6 +16,9 @@ internal sealed class WinKeyTapDetector
 
     internal static bool IsWinKey(uint vk) => vk is VkLWin or VkRWin;
 
+    /// <summary>A Windows key is held right now.</summary>
+    internal bool IsWinDown => _winDown;
+
     internal WinKeyTapAction Process(uint vk, bool isDown)
     {
         if (IsWinKey(vk))

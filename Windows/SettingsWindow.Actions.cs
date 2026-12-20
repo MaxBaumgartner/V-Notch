@@ -592,6 +592,7 @@ public partial class SettingsWindow
         snapshot.EnableDebugMode = EnableDebugModeCheck.IsChecked ?? false;
         snapshot.HideOnExclusiveFullscreen = HideOnExclusiveFullscreenCheck.IsChecked ?? true;
         snapshot.HideOnWindowedFullscreen = HideOnWindowedFullscreenCheck.IsChecked ?? true;
+        snapshot.GameMode = GameModeCheck.IsChecked ?? true;
         snapshot.EnableIdleAutoHide = IdleAutoHideCheck.IsChecked ?? false;
         snapshot.IdleAutoHideDelay = Math.Max(100, (int)Math.Round(IdleAutoHideDelaySlider.Value * 1000));
         snapshot.ShowMusicNotifications = MusicNotifyCheck.IsChecked ?? true;

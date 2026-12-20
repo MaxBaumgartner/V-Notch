@@ -29,11 +29,17 @@ public sealed class FullscreenAutoHideController : IDisposable
     private long _lastCheckTick;
     private long _lastStateChangeTick;
     private bool _isHiddenByFullscreen;
+    private bool _isGameInFront;
     private bool _disposed;
 
     public bool IsHiddenByFullscreen => _isHiddenByFullscreen;
 
+    /// <summary>A game window is in front and the game mode is on (see <see cref="GameWindows"/>).</summary>
+    public bool IsGameInFront => _isGameInFront;
+
     public event Action<bool>? HideStateChanged;
+
+    public event Action<bool>? GameInFrontChanged;
 
     public event Action? RecheckNeeded;
 
@@ -54,7 +60,7 @@ public sealed class FullscreenAutoHideController : IDisposable
     private void SyncTimerState()
     {
         if (_disposed) return;
-        bool enabled = _settings.HideOnExclusiveFullscreen || _settings.HideOnWindowedFullscreen;
+        bool enabled = _settings.HideOnExclusiveFullscreen || _settings.HideOnWindowedFullscreen || _settings.GameMode;
         if (enabled == _pollActive) return;
         _pollActive = enabled;
         _pollTimer.Change(enabled ? PollIntervalMs : Timeout.Infinite, enabled ? PollIntervalMs : Timeout.Infinite);
@@ -75,8 +81,10 @@ public sealed class FullscreenAutoHideController : IDisposable
             if (!wake)
             {
                 IntPtr foreground = GetForegroundWindow();
-                wake = FullscreenDetector.ShouldHideForFullscreen(
-                    foreground, notchHwnd, settings.HideOnExclusiveFullscreen, settings.HideOnWindowedFullscreen) != hidden;
+                bool game = IsGame(foreground, settings);
+                wake = game != Volatile.Read(ref _isGameInFront)
+                    || (game || FullscreenDetector.ShouldHideForFullscreen(
+                        foreground, notchHwnd, settings.HideOnExclusiveFullscreen, settings.HideOnWindowedFullscreen)) != hidden;
             }
             if (!wake || _dispatcher.HasShutdownStarted || Interlocked.Exchange(ref _wakePending, 1) != 0) return;
             _dispatcher.BeginInvoke(DispatcherPriority.Background, _applyPolledState);
@@ -109,10 +117,11 @@ public sealed class FullscreenAutoHideController : IDisposable
     {
         IntPtr notchHwnd = _getNotchHwnd();
         if (notchHwnd == IntPtr.Zero) return false;
+        UpdateGameInFront(foregroundHwnd == IntPtr.Zero ? GetForegroundWindow() : foregroundHwnd);
         if (_isVisibilityFrozen?.Invoke() == true) return false;
 
         if (_isAutoHideSuppressed?.Invoke() == true ||
-            (!_settings.HideOnExclusiveFullscreen && !_settings.HideOnWindowedFullscreen))
+            (!_settings.HideOnExclusiveFullscreen && !_settings.HideOnWindowedFullscreen && !_settings.GameMode))
         {
             if (_isHiddenByFullscreen)
             {
@@ -158,11 +167,26 @@ public sealed class FullscreenAutoHideController : IDisposable
         }
     }
 
+    // A game in front moves the notch away on any screen size: it is parked like for a fullscreen app.
     private bool ShouldHideForFullscreen(IntPtr hwnd, IntPtr notchHwnd) =>
+        IsGame(hwnd, _settings) ||
         FullscreenDetector.ShouldHideForFullscreen(
             hwnd, notchHwnd,
             _settings.HideOnExclusiveFullscreen,
             _settings.HideOnWindowedFullscreen);
+
+    private static bool IsGame(IntPtr hwnd, NotchSettings settings) =>
+        settings.GameMode && GameWindows.IsGame(hwnd, settings.GameApps);
+
+    // Runs before the visibility checks: a game in front puts V-Notch in the background even while the
+    // notch itself has to stay (screen capture, secondary view).
+    private void UpdateGameInFront(IntPtr foreground)
+    {
+        bool game = IsGame(foreground, _settings);
+        if (game == _isGameInFront) return;
+        Volatile.Write(ref _isGameInFront, game);
+        GameInFrontChanged?.Invoke(game);
+    }
 
     public void Dispose()
     {

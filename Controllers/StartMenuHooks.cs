@@ -11,6 +11,8 @@ namespace VNotch.Controllers;
 /// away from Windows and reported instead. Win+key combinations, Ctrl+Esc and the taskbar's Start button
 /// stay with Windows. A mouse click while Win is held makes the press a combination, not a tap. Both
 /// low-level hooks live on one dedicated thread so a busy UI thread can never stall system input.
+/// The mouse hook is only there while a Win key is held: otherwise every mouse movement (a gaming mouse
+/// sends 1000 or more a second) would have to pass through V-Notch first.
 /// </summary>
 internal sealed unsafe partial class StartMenuHooks : IDisposable
 {
@@ -30,6 +32,8 @@ internal sealed unsafe partial class StartMenuHooks : IDisposable
     private readonly LowLevelKeyboardHook _keyboard;
     private Dispatcher? _dispatcher;
     private nint _mouseHook;
+    private bool _mouseWanted;
+    private bool _mouseFailed;
     private int _disposed;
 
     internal bool IsInstalled { get; private set; }
@@ -50,18 +54,13 @@ internal sealed unsafe partial class StartMenuHooks : IDisposable
         try
         {
             _dispatcher = Dispatcher.CurrentDispatcher;
+            // Every key press waits for this thread, games included.
+            ProcessBackgroundMode.KeepHookThreadFast();
             bool keyboard = _keyboard.Install();
-            if (Interlocked.CompareExchange(ref s_mouseOwner, this, null) == null)
-            {
-                delegate* unmanaged[Stdcall]<int, nint, nint, nint> proc = &OnMouse;
-                _mouseHook = SetWindowsHookExW(WhMouseLl, (nint)proc, GetModuleHandleW(null), 0);
-                if (_mouseHook == 0) Interlocked.CompareExchange(ref s_mouseOwner, null, this);
-            }
             IsInstalled = keyboard;
             if (!keyboard) RuntimeLog.Warn(LogTag, $"Keyboard hook failed (Win32={_keyboard.InstallationError})");
-            if (_mouseHook == 0) RuntimeLog.Warn(LogTag, "Mouse hook for Win+click could not be installed");
             ready.TrySetResult();
-            if (keyboard || _mouseHook != 0) Dispatcher.Run();
+            if (keyboard) Dispatcher.Run();
         }
         catch (Exception ex)
         {
@@ -77,6 +76,32 @@ internal sealed unsafe partial class StartMenuHooks : IDisposable
     private void RemoveHooks()
     {
         _keyboard.Dispose();
+        RemoveMouseHook();
+    }
+
+    // Hook thread. Posted, not called from inside the keyboard hook: user32 is waiting on that call.
+    private void WantMouseHook(bool wanted)
+    {
+        if (wanted == _mouseWanted) return;
+        _mouseWanted = wanted;
+        Action work = wanted ? InstallMouseHook : RemoveMouseHook;
+        _dispatcher?.BeginInvoke(DispatcherPriority.Send, work);
+    }
+
+    private void InstallMouseHook()
+    {
+        if (!_mouseWanted || _mouseHook != 0 || Volatile.Read(ref _disposed) != 0) return;
+        if (Interlocked.CompareExchange(ref s_mouseOwner, this, null) != null) return;
+        delegate* unmanaged[Stdcall]<int, nint, nint, nint> proc = &OnMouse;
+        _mouseHook = SetWindowsHookExW(WhMouseLl, (nint)proc, GetModuleHandleW(null), 0);
+        if (_mouseHook != 0) return;
+        Interlocked.CompareExchange(ref s_mouseOwner, null, this);
+        if (!_mouseFailed) RuntimeLog.Warn(LogTag, "Mouse hook for Win+click could not be installed");
+        _mouseFailed = true;
+    }
+
+    private void RemoveMouseHook()
+    {
         if (_mouseHook != 0)
         {
             UnhookWindowsHookEx(_mouseHook);
@@ -91,7 +116,9 @@ internal sealed unsafe partial class StartMenuHooks : IDisposable
         bool down = message is WmKeyDown or WmSysKeyDown;
         bool up = message is WmKeyUp or WmSysKeyUp;
         if (!down && !up) return false;
-        if (_detector.Process(key.vkCode, down) != WinKeyTapAction.Tap) return false;
+        var action = _detector.Process(key.vkCode, down);
+        WantMouseHook(_detector.IsWinDown);
+        if (action != WinKeyTapAction.Tap) return false;
 
         // Swallow the real Win-up and replay it behind an unassigned key, so Windows treats the
         // press as a combination and never opens Start.

@@ -143,6 +143,11 @@ public partial class NotchSettings : IJsonOnDeserialized
     public bool HideOnExclusiveFullscreen { get; set; } = false;
     public bool HideOnWindowedFullscreen { get; set; } = false;
 
+    // Game mode: while a game is in front the notch moves off the screen and V-Notch runs in efficiency mode.
+    public bool GameMode { get; set; } = true;
+    // Extra game processes (names without .exe, separated by ';'); engine windows are recognised anyway.
+    public string GameApps { get; set; } = VNotch.Services.GameWindows.DefaultApps;
+
     public bool EnableDebugMode { get; set; } = false;
     public double? DebugWindowX { get; set; }
     public double? DebugWindowY { get; set; }

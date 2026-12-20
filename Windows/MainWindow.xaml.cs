@@ -324,6 +324,7 @@ public partial class MainWindow : Window
             isAutoHideSuppressed: () => _isSecondaryView || _transitionCoordinator.TargetView == VNotch.Models.NotchView.Secondary,
             isVisibilityFrozen: () => IsScreenCaptureActive);
         _fullscreenController.HideStateChanged += FullscreenController_HideStateChanged;
+        _fullscreenController.GameInFrontChanged += FullscreenController_GameInFrontChanged;
         _fullscreenController.RecheckNeeded += ScheduleFullscreenRecheck;
         _moduleHost = moduleHost;
         _batteryModule = batteryModule;

@@ -700,6 +700,7 @@ public sealed class SettingsWindowControlTests
     [InlineData("HelloGreetingCheck", nameof(NotchSettings.EnableHelloGreeting))]
     [InlineData("HideOnExclusiveFullscreenCheck", nameof(NotchSettings.HideOnExclusiveFullscreen))]
     [InlineData("HideOnWindowedFullscreenCheck", nameof(NotchSettings.HideOnWindowedFullscreen))]
+    [InlineData("GameModeCheck", nameof(NotchSettings.GameMode))]
     [InlineData("IdleAutoHideCheck", nameof(NotchSettings.EnableIdleAutoHide))]
     [InlineData("MusicNotifyCheck", nameof(NotchSettings.ShowMusicNotifications))]
     [InlineData("SystemNotifyCheck", nameof(NotchSettings.ShowSystemNotifications))]
@@ -742,6 +743,7 @@ public sealed class SettingsWindowControlTests
             nameof(NotchSettings.EnableHelloGreeting) => settings.EnableHelloGreeting,
             nameof(NotchSettings.HideOnExclusiveFullscreen) => settings.HideOnExclusiveFullscreen,
             nameof(NotchSettings.HideOnWindowedFullscreen) => settings.HideOnWindowedFullscreen,
+            nameof(NotchSettings.GameMode) => settings.GameMode,
             nameof(NotchSettings.EnableIdleAutoHide) => settings.EnableIdleAutoHide,
             nameof(NotchSettings.ShowMusicNotifications) => settings.ShowMusicNotifications,
             nameof(NotchSettings.ShowSystemNotifications) => settings.ShowSystemNotifications,

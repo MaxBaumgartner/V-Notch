@@ -1753,6 +1753,15 @@
 
                                         <Border Style="{StaticResource SettingRowBorder}">
                                             <StackPanel>
+                                                <CheckBox x:Name="GameModeCheck" x:Uid="gameMode" Content="Game mode"/>
+                                                <TextBlock x:Name="GameModeHint" Text="While a game is in front, the notch leaves the screen and V-Notch runs in efficiency mode."
+                                                           Style="{StaticResource SettingHintText}"
+                                                           Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Style="{StaticResource SettingRowBorder}">
+                                            <StackPanel>
                                                 <CheckBox x:Name="HoverExpandCheck" x:Uid="hoverExpand" Content="Expand on hover"
                                                          Checked="HoverExpandCheck_Changed" Unchecked="HoverExpandCheck_Changed"/>
                                                 <TextBlock x:Name="HoverExpandHint" Text="Open the notch automatically when the pointer lingers nearby."

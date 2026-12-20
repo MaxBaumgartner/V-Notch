@@ -129,7 +129,8 @@ public partial class MainWindow
         SettingsWindow settingsWindow)
     {
         if (oldSettings.HideOnExclusiveFullscreen != newSettings.HideOnExclusiveFullscreen ||
-            oldSettings.HideOnWindowedFullscreen != newSettings.HideOnWindowedFullscreen)
+            oldSettings.HideOnWindowedFullscreen != newSettings.HideOnWindowedFullscreen ||
+            GameModeChanged(oldSettings, newSettings))
         {
             _fullscreenController.UpdateSettings(_settings);
         }
@@ -325,7 +326,8 @@ public partial class MainWindow
 
         if (_hwnd != IntPtr.Zero && (oldSettings == null
             || oldSettings.HideOnExclusiveFullscreen != _settings.HideOnExclusiveFullscreen
-            || oldSettings.HideOnWindowedFullscreen != _settings.HideOnWindowedFullscreen))
+            || oldSettings.HideOnWindowedFullscreen != _settings.HideOnWindowedFullscreen
+            || GameModeChanged(oldSettings, _settings)))
         {
             UpdateFullscreenAutoHideState(OverlayWindowController.GetForegroundWindowHandle(), force: true);
         }
