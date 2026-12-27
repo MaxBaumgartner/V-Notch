@@ -34,6 +34,7 @@ internal sealed partial class SpotlightController : ISpotlightController, IAsync
     private StartMenuHooks? _startHooks;
     // Set only while a Win tap toggles Spotlight: that opening brings an auto-hidden taskbar up too.
     private bool _winTapToggle;
+    private long _pressedAt;
     private readonly SpotlightKeyboardState _keyboardState = new();
     private bool _nativeRegistered;
     private NotchSettings? _settings;
@@ -260,6 +261,31 @@ internal sealed partial class SpotlightController : ISpotlightController, IAsync
         _window?.SetFullscreenAppInFront(inFront);
     }
 
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_window))]
+    private void EnsureWindow()
+    {
+        if (_window != null) return;
+        _window = CreateWindow();
+        if (_host != null) _window.Owner = _host;
+        if (_settings != null) _window.ApplySettings(_settings);
+    }
+
+    // Spotlight as Start menu is opened all the time: build it once V-Notch has settled, not at the first Win tap,
+    // where the letters typed during those 60 ms went to the app in front.
+    private async Task PrepareWindowAsync(int generation)
+    {
+        await Task.Delay(PrepareDelay);
+        if (_disposed || generation != _hostGeneration || _startHooks == null || _window != null) return;
+        await _host!.Dispatcher.InvokeAsync(() =>
+        {
+            if (_disposed || generation != _hostGeneration || _startHooks == null || _window != null) return;
+            EnsureWindow();
+            new WindowInteropHelper(_window).EnsureHandle();
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    private static readonly TimeSpan PrepareDelay = TimeSpan.FromSeconds(5);
+
     private SpotlightWindow CreateWindow()
     {
         var window = _windowFactory();
@@ -277,17 +303,17 @@ internal sealed partial class SpotlightController : ISpotlightController, IAsync
         _keyboardHook = null;
     }
 
+    // Long enough for the opening and for the poll that notices the game is no longer in front.
+    private static readonly TimeSpan OpeningTime = TimeSpan.FromSeconds(2);
+
     internal void ToggleSpotlight()
     {
+        ProcessBackgroundMode.WakeFor(OpeningTime);
         if (_host is MainWindow { IsGreetingInteractionBlocked: true }) return;
         if (_disposed || _host == null || _settings?.EnableSpotlight != true) return;
-        if (_window == null)
-        {
-            _window = CreateWindow();
-            if (_host != null) _window.Owner = _host;
-            if (_settings != null) _window.ApplySettings(_settings);
-        }
+        EnsureWindow();
         _window.RevealTaskbarOnNextOpen = _winTapToggle;
+        _window.OpenRequestedAt = _pressedAt;
         _window.ToggleFromHotkey();
         UpdateKeyboardHook();
     }
@@ -313,15 +339,22 @@ internal sealed partial class SpotlightController : ISpotlightController, IAsync
 
         var dispatcher = _host!.Dispatcher;
         int generation = _hostGeneration;
-        _startHooks = new StartMenuHooks(
-            () => dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,
-                (Action)(() => OnWinTap(generation))));
+        _startHooks = new StartMenuHooks(() =>
+        {
+            // Still on the hook thread: with a game in front the UI thread is slowed down until told otherwise.
+            ProcessBackgroundMode.WakeFor(OpeningTime);
+            long pressedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            // Not Input priority: that waits for a quiet input queue, and whatever is typed meanwhile goes to the app in front.
+            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal,
+                (Action)(() => OnWinTap(generation, pressedAt)));
+        });
         RuntimeLog.Log(LogTag, _startHooks.IsInstalled
             ? "Win key opens Spotlight"
             : "Start menu replacement unavailable");
+        if (_startHooks.IsInstalled) PrepareWindowAsync(generation).SafeFireAndForget(LogTag);
     }
 
-    private void OnWinTap(int generation)
+    private void OnWinTap(int generation, long pressedAt)
     {
         if (_disposed || generation != _hostGeneration) return;
         // Everywhere, fullscreen games included: Win opens Spotlight, a second Win closes it and the game gets the
@@ -331,8 +364,9 @@ internal sealed partial class SpotlightController : ISpotlightController, IAsync
         RuntimeLog.Log(LogTag, $"Win tap ({action}), foreground {TaskbarReveal.Describe(foreground)}");
         // Like the Start menu, a Win tap brings an auto-hidden taskbar up while Spotlight is open.
         _winTapToggle = true;
+        _pressedAt = pressedAt;
         try { ToggleSpotlight(); }
-        finally { _winTapToggle = false; }
+        finally { _winTapToggle = false; _pressedAt = 0; }
     }
 
     private void DetachHost()

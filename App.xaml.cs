@@ -95,6 +95,7 @@ public partial class App : Application
         try
         {
             RegisterExceptionHandlers();
+            string? startedInBackground = InheritedPriority.RaiseToNormal();
             VNotch.Services.ClaudeCode.ClaudeSessionEnvironment.ScrubInherited();
             // The notch explains itself; a tooltip there is a second, white window popping up over it.
             // Settings and the other windows keep theirs.
@@ -190,6 +191,7 @@ public partial class App : Application
             if (IsShutdownRequested || Dispatcher.HasShutdownStarted) return;
             await RuntimeLog.InitializeNewSessionAsync("vnotch-debug.log");
             RuntimeLog.Log("SYSTEM", $"Application startup. Log file: {RuntimeLog.LogPath}");
+            if (startedInBackground != null) RuntimeLog.Log("SYSTEM", startedInBackground);
             Services.GetRequiredService<AppFileCleanupService>().Start();
             if (mainSettings.SettingsVersion <= SettingsMigrator.CurrentVersion
                 && mainSettings.LastRunVersion != AppVersion.Current)

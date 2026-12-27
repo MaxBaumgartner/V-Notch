@@ -70,6 +70,104 @@ public sealed class GameModeTests
     }
 
     [Fact]
+    public void OpeningSomethingOverAGameRunsAtFullSpeed()
+    {
+        using var process = Process.GetCurrentProcess();
+        var before = process.PriorityClass;
+        try
+        {
+            ProcessBackgroundMode.EndWake();
+            ProcessBackgroundMode.Set(true, ProcessPriorityPolicy.Normal);
+            Assert.True(ProcessBackgroundMode.IsOn);
+
+            ProcessBackgroundMode.WakeFor(TimeSpan.FromMinutes(1));
+            process.Refresh();
+            Assert.False(ProcessBackgroundMode.IsOn);
+            Assert.Equal(ProcessPriorityClass.Normal, process.PriorityClass);
+
+            // A shorter wake does not cut the longer one, and the game coming back to the front does not either.
+            ProcessBackgroundMode.WakeFor(TimeSpan.FromMilliseconds(1));
+            ProcessBackgroundMode.Set(false, ProcessPriorityPolicy.Normal);
+            ProcessBackgroundMode.Set(true, ProcessPriorityPolicy.Normal);
+            Assert.False(ProcessBackgroundMode.IsOn);
+
+            ProcessBackgroundMode.EndWake();
+            Assert.True(ProcessBackgroundMode.IsOn);
+        }
+        finally
+        {
+            ProcessBackgroundMode.EndWake();
+            ProcessBackgroundMode.Set(false, ProcessPriorityPolicy.Normal);
+            process.PriorityClass = before;
+        }
+    }
+
+    [Fact]
+    public void BackgroundModeComesBackByItselfWhileTheGameStaysInFront()
+    {
+        using var process = Process.GetCurrentProcess();
+        var before = process.PriorityClass;
+        try
+        {
+            ProcessBackgroundMode.EndWake();
+            ProcessBackgroundMode.Set(true, ProcessPriorityPolicy.Normal);
+            ProcessBackgroundMode.WakeFor(TimeSpan.FromMilliseconds(100));
+            Assert.False(ProcessBackgroundMode.IsOn);
+            Assert.True(SpinWait.SpinUntil(() => ProcessBackgroundMode.IsOn, TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            ProcessBackgroundMode.EndWake();
+            ProcessBackgroundMode.Set(false, ProcessPriorityPolicy.Normal);
+            process.PriorityClass = before;
+        }
+    }
+
+    [Fact]
+    public void PrioritiesFromATaskSchedulerStartAreLifted()
+    {
+        using var process = Process.GetCurrentProcess();
+        var before = process.PriorityClass;
+        try
+        {
+            // What a scheduled task hands on: below-normal CPU, disk 1, memory 2.
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+            int io = 1;
+            uint memory = 2;
+            Assert.Equal(0, NtSetInformationProcess(process.Handle, 33, ref io, sizeof(int)));
+            Assert.True(SetProcessInformation(process.Handle, 0, ref memory, sizeof(uint)));
+            Assert.Equal((1, 2u), InheritedPriority.Read());
+
+            InheritedPriority.RaiseToNormal();
+
+            process.Refresh();
+            Assert.Equal((2, 5u), InheritedPriority.Read());
+            Assert.Equal(ProcessPriorityClass.Normal, process.PriorityClass);
+
+            // Chosen on purpose: stays.
+            process.PriorityClass = ProcessPriorityClass.AboveNormal;
+            InheritedPriority.RaiseToNormal();
+            process.Refresh();
+            Assert.Equal(ProcessPriorityClass.AboveNormal, process.PriorityClass);
+        }
+        finally
+        {
+            int io = 2;
+            uint memory = 5;
+            _ = NtSetInformationProcess(process.Handle, 33, ref io, sizeof(int));
+            _ = SetProcessInformation(process.Handle, 0, ref memory, sizeof(uint));
+            process.PriorityClass = before;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtSetInformationProcess(nint process, int informationClass, ref int information, int size);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetProcessInformation(nint process, int informationClass, ref uint information, uint size);
+
+    [Fact]
     public void TheDetectorKnowsWhileWinIsHeld()
     {
         // The mouse hook for Win+click is only installed while this is true.

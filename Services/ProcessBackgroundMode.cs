@@ -17,13 +17,59 @@ internal static partial class ProcessBackgroundMode
     private const uint ExecutionSpeed = 0x1;
     private const int ThreadPriorityTimeCritical = 15;
 
+    private static readonly Lock s_gate = new();
+    private static readonly Timer s_awakeOver = new(static _ => { lock (s_gate) Apply(); }, null, Timeout.Infinite, Timeout.Infinite);
+    private static bool s_gameInFront;
+    private static string? s_usualPriority;
+    private static long s_awakeUntil;
     private static bool s_on;
 
     internal static bool IsOn => s_on;
 
-    /// <param name="on">True while a game is in front.</param>
+    /// <param name="gameInFront">True while a game is in front.</param>
     /// <param name="usualPriority">The priority from the settings, restored when the game leaves.</param>
-    internal static void Set(bool on, string? usualPriority)
+    internal static void Set(bool gameInFront, string? usualPriority)
+    {
+        lock (s_gate)
+        {
+            s_gameInFront = gameInFront;
+            s_usualPriority = usualPriority;
+            Apply();
+        }
+    }
+
+    /// <summary>
+    /// Full speed for a moment, game or not: Spotlight opens over the game, or an app is started. Waiting for
+    /// the game to lose the foreground is too late for the first, and a new process takes over a lowered
+    /// priority from the one that starts it and keeps it for good.
+    /// </summary>
+    internal static void WakeFor(TimeSpan time)
+    {
+        lock (s_gate)
+        {
+            s_awakeUntil = Math.Max(s_awakeUntil, Environment.TickCount64 + (long)time.TotalMilliseconds);
+            Apply();
+        }
+    }
+
+    /// <summary>For tests: ends a <see cref="WakeFor"/> early.</summary>
+    internal static void EndWake()
+    {
+        lock (s_gate)
+        {
+            s_awakeUntil = 0;
+            Apply();
+        }
+    }
+
+    private static void Apply()
+    {
+        long awake = s_awakeUntil - Environment.TickCount64;
+        if (s_gameInFront && awake > 0) s_awakeOver.Change(awake + 20, Timeout.Infinite);
+        Switch(s_gameInFront && awake <= 0, s_usualPriority);
+    }
+
+    private static void Switch(bool on, string? usualPriority)
     {
         if (on == s_on) return;
         s_on = on;

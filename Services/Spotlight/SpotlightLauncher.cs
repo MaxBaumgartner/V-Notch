@@ -33,11 +33,16 @@ internal sealed partial class SpotlightLauncher
     private static partial int vn_spotlight_launcher_reveal_in_explorer(
         ReadOnlySpan<char> path,
         int pathLen);
+
+    // The new app must not take over V-Notch's lowered priority while a game is in front.
+    private static readonly TimeSpan LaunchTime = TimeSpan.FromSeconds(15);
+
     public async Task<bool> TryLaunchAsync(SpotlightSearchItem item, bool systemActionConfirmed = false)
     {
         if (!IsValidTarget(item)) return false;
         if (SpotlightSystemCatalog.RequiresConfirmation(item) && !systemActionConfirmed) return false;
 
+        ProcessBackgroundMode.WakeFor(LaunchTime);
         try
         {
             if (item.Kind == SpotlightResultKind.Settings)
@@ -130,6 +135,7 @@ internal sealed partial class SpotlightLauncher
         cancelled = false;
         if (!CanLaunchElevated(item)) return false;
 
+        ProcessBackgroundMode.WakeFor(LaunchTime);
         try
         {
             using var process = Process.Start(new ProcessStartInfo(item.Target)

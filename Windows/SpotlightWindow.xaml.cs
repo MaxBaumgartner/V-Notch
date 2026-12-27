@@ -228,10 +228,17 @@ public partial class SpotlightWindow : Window
     }
 
     private bool _preparingGlassEntrance;
+    private readonly OpeningClock _opening = new();
+
+    /// <summary>When the key for the next opening was pressed (a Stopwatch timestamp), for the log.</summary>
+    internal long OpenRequestedAt { get; set; }
 
     internal void ShowSpotlight()
     {
         if (_isClosing) return;
+        _opening.Start(OpenRequestedAt);
+        OpenRequestedAt = 0;
+        _opening.Mark("wait");
 
         // Dismissing the surface does not end its conversation or active stream.
         bool reopenAi = _aiRequest != null || _settings.SpotlightDefaultAi;
@@ -288,6 +295,7 @@ public partial class SpotlightWindow : Window
 
         // Acquire the source view before Show(). WPF can deactivate MainWindow
         SetMorphSessionActive(true);
+        _opening.Mark("prepare");
         try
         {
             RefreshLocalization();
@@ -308,14 +316,19 @@ public partial class SpotlightWindow : Window
                 _liquidGlass?.PrepareGpuResources();
             }
             IntPtr hwnd = EnsureHwnd();
+            _opening.Mark("window");
             // Reserve content against the same inner width used after the morph.
             Shell.BorderThickness = new Thickness(IsLiquidGlassEnabled ? 0 : 1);
             UpdateLayout();
+            _opening.Mark("layout");
             bool revealTaskbar = RevealTaskbarOnNextOpen;
             RevealTaskbarOnNextOpen = false;
             FocusSearchBox(generation);
-            if (revealTaskbar) RevealTaskbar(hwnd, generation);
+            _opening.Mark("focus");
+            if (revealTaskbar) RevealTaskbar(hwnd);
+            _opening.Mark("taskbar");
             PrepareEntranceContentReservation();
+            _opening.Mark("content");
 
             var target = GetSpotlightTarget();
             Action startEntrance = PrepareEntrance(
@@ -326,6 +339,7 @@ public partial class SpotlightWindow : Window
             _liquidGlass?.SetLiveRegion(GetGlassCaptureRegion());
             _preparingGlassEntrance = false;
             if (hwnd != IntPtr.Zero && IsLiquidGlassEnabled) _liquidGlass?.Start();
+            _opening.Mark("entrance");
             ScheduleFreshEntranceAfterComposition(
                 startEntrance,
                 generation);
@@ -346,7 +360,9 @@ public partial class SpotlightWindow : Window
         CancelPendingFreshEntrance();
         // Start on the next dispatcher turn; opening must not wait for a
         // Magnifier frame or several composition pulses before becoming visible.
-        _freshEntranceOperation = Dispatcher.BeginInvoke(DispatcherPriority.Input, (Action)(() =>
+        // Loaded, not Input: WPF holds Input and below back while keys or mouse moves are waiting, so typing at once
+        // delayed the animation.
+        _freshEntranceOperation = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)(() =>
         {
             _freshEntranceOperation = null;
             if (generation != _animationGeneration || !IsSpotlightOpen || _isClosing) return;
@@ -354,8 +370,11 @@ public partial class SpotlightWindow : Window
             // Keep the translucent material while capture warms up. An opaque
             // fallback flashes black on cold opens and after resource expiry.
             Opacity = 1;
+            _opening.Mark("first frame");
             startEntrance();
             FocusSearchBox(generation);
+            _opening.Mark("start");
+            _opening.FinishAfterFrames(static line => RuntimeLog.Log("SPOTLIGHT-HOTKEY", line));
         }));
     }
 
@@ -385,16 +404,21 @@ public partial class SpotlightWindow : Window
     }
 
     /// <summary>
-    /// A Win tap brings an auto-hidden taskbar up, as the Start menu does: Spotlight is lent to the taskbar, the
-    /// taskbar is activated (it slides up) and Spotlight takes the keyboard back, which keeps it up (see TaskbarReveal).
+    /// A Win tap brings an auto-hidden taskbar up, as the Start menu does: it slides up next to the opening
+    /// animation, then Spotlight is lent to it, which keeps it up (see TaskbarReveal).
     /// </summary>
-    private void RevealTaskbar(IntPtr hwnd, int generation)
+    private void RevealTaskbar(IntPtr hwnd)
     {
-        if (SuppressForegroundActivationForTests) return;
+        if (SuppressForegroundActivationForTests || _taskbarLoan != null || !TaskbarReveal.Nudge()) return;
+        LendToTaskbarAsync(hwnd, _animationGeneration).SafeFireAndForget("TASKBAR-REVEAL");
+    }
+
+    private async Task LendToTaskbarAsync(IntPtr hwnd, int generation)
+    {
+        await Task.Delay(TaskbarReveal.SlideTime);
+        // Closed meanwhile: the taskbar goes down by itself.
+        if (generation != _animationGeneration || !IsSpotlightOpen || _isClosing || _allowClose) return;
         _taskbarLoan ??= TaskbarReveal.Lend(hwnd);
-        if (_taskbarLoan is not { } loan) return;
-        TaskbarReveal.ActivateTaskbar(loan);
-        FocusSearchBox(generation);
     }
 
     private void ReturnTaskbar()
@@ -461,7 +485,7 @@ public partial class SpotlightWindow : Window
             RevealTaskbarOnNextOpen = false;
             ReverseExitToEntrance();
             // Opened again mid-way out: the taskbar, already on its way down, comes back up with it.
-            if (revealTaskbar) RevealTaskbar(new WindowInteropHelper(this).Handle, _animationGeneration);
+            if (revealTaskbar) RevealTaskbar(new WindowInteropHelper(this).Handle);
             return;
         }
 
@@ -1518,7 +1542,7 @@ public partial class SpotlightWindow : Window
         int generation = _animationGeneration;
         Dispatcher.BeginInvoke(() =>
         {
-            // Active again by now (the taskbar was activated for a moment to bring it up): nothing was lost.
+            // Active again by now: nothing was lost.
             if (generation != _animationGeneration || !IsSpotlightOpen || _isClosing || _personalizationOpen || _resultMenuOpen || IsActive
                 || _aiProviderMenu is { IsOpen: true }) return;
             HideSpotlight();
@@ -1607,7 +1631,9 @@ public partial class SpotlightWindow : Window
             }
             // ShellExecute can block for hundreds of ms on cold starts; keep
             // the UI thread responsive so mouse exits or clicks can still abort.
+            long launchStart = System.Diagnostics.Stopwatch.GetTimestamp();
             bool launched = await Task.Run(() => _launcher.TryLaunchAsync(selected, confirmed), CancellationToken.None);
+            RuntimeLog.Log("SPOTLIGHT-LAUNCH", $"{selected.Kind} handed to Windows in {System.Diagnostics.Stopwatch.GetElapsedTime(launchStart).TotalMilliseconds:0} ms");
             // A successful launch can deactivate Spotlight before ShellExecute
             // returns. Record the captured query even if its UI session closed.
             if (launched) _viewModel.RecordLaunch(selected, launchQuery);

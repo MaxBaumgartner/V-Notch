@@ -5,9 +5,11 @@ namespace VNotch.Services;
 /// <summary>
 /// Brings an auto-hidden taskbar up over the windows while a Win tap has Spotlight open, as the Start menu does.
 /// Windows keeps an auto-hidden taskbar up while it is active or while the active window is one of its own, and
-/// that is what Spotlight becomes for as long as it is open: it is lent to the taskbar as an owned window, the
-/// taskbar is activated (it slides up) and Spotlight takes the keyboard back. The auto-hide setting itself stays
-/// as it is: pausing it would shrink the work area and make every maximized window jump.
+/// that is what Spotlight becomes for as long as it is open: the taskbar is told it was activated (it slides up),
+/// and once it is up Spotlight is lent to it as an owned window. Only told, and only lent afterwards: really
+/// activated, or lent while it slides, the taskbar holds the keyboard for that quarter of a second, Spotlight's
+/// opening stood still and typed letters were lost. The auto-hide setting itself stays as it is: pausing it would
+/// shrink the work area and make every maximized window jump.
 /// </summary>
 internal static partial class TaskbarReveal
 {
@@ -17,6 +19,14 @@ internal static partial class TaskbarReveal
     private const uint AbeBottom = 3;
     private const uint SwpNoSize = 0x1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
     private const uint AutoHideFlag = 1;
+    private const uint WmActivate = 0x0006;
+    private const nint WaActive = 1;
+
+    /// <summary>
+    /// From <see cref="Nudge"/> to <see cref="Lend"/>: the taskbar is up after about 230 ms and, with nothing to
+    /// keep it there, starts down again after about 750 ms.
+    /// </summary>
+    internal static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(350);
     private const int GwlpHwndParent = -8;
 
     /// <summary>A window lent to the taskbar, with the owner it goes back to.</summary>
@@ -63,6 +73,19 @@ internal static partial class TaskbarReveal
     /// <summary>Whether a taskbar state from <c>ABM_GETSTATE</c> is auto-hide: only then is there something to bring up.</summary>
     internal static bool AutoHides(uint state) => (state & AutoHideFlag) != 0;
 
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+
+    /// <summary>Lets an auto-hidden taskbar slide up without giving it the keyboard. False if it does not auto-hide.</summary>
+    internal static bool Nudge()
+    {
+        var data = new AppBarData { Size = Marshal.SizeOf<AppBarData>() };
+        if (!AutoHides((uint)SHAppBarMessage(AbmGetState, ref data))) return false;
+        nint taskbar = Win32Interop.FindWindow("Shell_TrayWnd");
+        return taskbar != 0 && PostMessage(taskbar, WmActivate, WaActive, 0);
+    }
+
     /// <summary>Makes <paramref name="window"/> one of the taskbar's own windows, if the taskbar auto-hides.</summary>
     internal static Loan? Lend(nint window)
     {
@@ -73,12 +96,10 @@ internal static partial class TaskbarReveal
         if (taskbar == 0) return null;
         nint owner = GetWindowLongPtr(window, GwlpHwndParent);
         SetWindowLongPtr(window, GwlpHwndParent, taskbar);
-        RuntimeLog.Log(LogTag, $"Taskbar shown while Spotlight is open (owner 0x{owner:X} -> 0x{GetWindowLongPtr(window, GwlpHwndParent):X})");
+        RuntimeLog.Log(LogTag, $"Taskbar stays while Spotlight is open (owner 0x{owner:X} -> 0x{GetWindowLongPtr(window, GwlpHwndParent):X})");
         return new Loan(window, owner, taskbar);
     }
 
-    /// <summary>Activates the taskbar so it slides up; the lent window takes the keyboard back right after.</summary>
-    internal static void ActivateTaskbar(Loan loan) => Win32Interop.SetForegroundWindow(loan.Taskbar);
 
     /// <summary>
     /// Gives the window back to its own owner as Spotlight starts closing, and asks the taskbar to slide away first
