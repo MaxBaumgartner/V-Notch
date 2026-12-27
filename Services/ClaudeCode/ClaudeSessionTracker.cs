@@ -104,6 +104,8 @@ internal sealed class ClaudeSessionTracker
     internal static readonly TimeSpan MaxHold = TimeSpan.FromSeconds(ClaudeCodeSetup.PermissionTimeoutSeconds - 10);
     private static readonly TimeSpan StaleWorking = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan ForgetSession = TimeSpan.FromHours(3);
+    /// <summary>Quiet this long, a session is checked for a process that is still there.</summary>
+    internal static readonly TimeSpan QuietBeforeGoneCheck = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan TitleRetry = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan PromptClockSlack = TimeSpan.FromSeconds(5);
 
@@ -117,14 +119,16 @@ internal sealed class ClaudeSessionTracker
     private readonly Func<DateTime> _now;
     private readonly Func<string, string?> _readTitle;
     private readonly Func<string, DateTime?> _readTurnStart;
+    private readonly Func<ClaudeSession, bool> _isGone;
     private int _requestCounter;
 
     public ClaudeSessionTracker(Func<DateTime>? utcNow = null, Func<string, string?>? readTitle = null,
-        Func<string, DateTime?>? readTurnStart = null)
+        Func<string, DateTime?>? readTurnStart = null, Func<ClaudeSession, bool>? isGone = null)
     {
         _now = utcNow ?? (() => DateTime.UtcNow);
         _readTitle = readTitle ?? ClaudeTranscript.ReadTitle;
         _readTurnStart = readTurnStart ?? ClaudeTranscript.ReadTurnStart;
+        _isGone = isGone ?? ClaudeSessionWindow.IsGone;
     }
 
     /// <summary>Raised on any thread when sessions or requests change.</summary>
@@ -344,8 +348,20 @@ internal sealed class ClaudeSessionTracker
         DateTime now = _now();
         var released = new List<ClaudePermissionRequest>();
         bool changed = false;
+        // A killed session (terminal closed, headless run aborted) never sends SessionEnd. Asked outside the
+        // lock: it reads files, and hooks keep coming.
+        var gone = GetSessions().FindAll(s => now - s.LastEventUtc > QuietBeforeGoneCheck && _isGone(s));
         lock (_gate)
         {
+            foreach (var s in gone)
+            {
+                // Heard from meanwhile: not gone after all.
+                if (!_sessions.TryGetValue(s.Id, out var current) || current.LastEventUtc != s.LastEventUtc) continue;
+                _sessions.Remove(s.Id);
+                TakePending(s.Id, released, match: null);
+                changed = true;
+            }
+
             for (int i = _pending.Count - 1; i >= 0; i--)
             {
                 if (now - _pending[i].SinceUtc < MaxHold) continue;

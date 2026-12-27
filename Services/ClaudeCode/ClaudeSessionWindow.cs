@@ -97,10 +97,27 @@ internal static class ClaudeSessionWindow
     }
 
     /// <summary>Claude Code keeps a small file per running session, named after its process id.</summary>
-    internal static int FindProcessId(string sessionId)
+    internal static int FindProcessId(string sessionId) => FindProcessId(sessionId, SessionsDirectory, out _);
+
+    /// <summary>
+    /// True when the session's process is certainly gone. Sessions kept elsewhere (WSL, another config folder)
+    /// have no file here, so nothing is known about them.
+    /// </summary>
+    internal static bool IsGone(ClaudeSession session) =>
+        session.TranscriptPath is { Length: > 0 } transcript &&
+        transcript.StartsWith(ClaudeCodeSetup.ClaudeDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+        IsGone(session.Id, SessionsDirectory);
+
+    internal static bool IsGone(string sessionId, string directory) =>
+        FindProcessId(sessionId, directory, out bool certain) == 0 && certain;
+
+    private static string SessionsDirectory => Path.Combine(ClaudeCodeSetup.ClaudeDirectory, "sessions");
+
+    /// <param name="certain">False when a missing or unreadable file could be hiding the session.</param>
+    private static int FindProcessId(string sessionId, string directory, out bool certain)
     {
-        string directory = Path.Combine(ClaudeCodeSetup.ClaudeDirectory, "sessions");
-        if (!Directory.Exists(directory)) return 0;
+        certain = Directory.Exists(directory);
+        if (!certain) return 0;
         foreach (string file in Directory.EnumerateFiles(directory, "*.json"))
         {
             try
@@ -111,6 +128,7 @@ internal static class ClaudeSessionWindow
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                certain = false;
                 RuntimeLog.Warn("CLAUDE", $"Session file {Path.GetFileName(file)} unreadable: {ex.Message}");
             }
         }

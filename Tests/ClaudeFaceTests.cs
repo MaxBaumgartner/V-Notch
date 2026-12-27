@@ -23,6 +23,8 @@ public sealed class ClaudeFaceTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(CodexAccounts.MaxSlots)]
     public void SummaryUnfoldsIntoTheSameColumnsAtEverySlotCount(int count) => SharedStaTestRunner.Run(() =>
     {
         using var fixture = new Fixture(count);
@@ -45,8 +47,9 @@ public sealed class ClaudeFaceTests
             double top = row.TranslatePoint(new Point(), face).Y;
             Assert.True(top >= 43);
             Assert.True(top + row.ActualHeight <= face.ActualHeight);
+            Assert.All(row.Children.OfType<FrameworkElement>(), item => Assert.True(item.ActualHeight <= row.ActualHeight));
         });
-        Assert.Equal(count == 5 ? 295 : 49 + (count + 1) * 54, face.ActualHeight);
+        Assert.Equal(49 + (count + 1) * Math.Min(54, 250 / (count + 1)), face.ActualHeight);
         Assert.True(fixture.View.TryFoldClaudeAccounts());
         Assert.False(fixture.View.TryFoldClaudeAccounts());
     });
@@ -117,6 +120,13 @@ public sealed class ClaudeFaceTests
         Assert.Equal(24, budget.FiveHour!.UsedPercent);
         Assert.Equal(38, budget.Week!.UsedPercent);
         Assert.Equal(budget.FiveHour.ResetsAt, budget.BlockedUntil);
+    }
+
+    [Fact]
+    public void TheAccountListTakesUpToSevenSlots()
+    {
+        var entries = Enumerable.Range(0, 10).Select(i => new { name = "S" + i, home = @"C:\Slot" + i });
+        Assert.Equal(7, CodexAccounts.ParseSlots(JsonSerializer.SerializeToElement(entries)).Count);
     }
 
     [Fact]

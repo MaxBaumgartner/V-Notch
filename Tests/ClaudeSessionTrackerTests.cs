@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using VNotch.Services.ClaudeCode;
@@ -325,6 +326,49 @@ public class ClaudeSessionTrackerTests
         now += TimeSpan.FromSeconds(2);
         tracker.Sweep();
         Assert.Equal(ClaudeSessionTracker.NoDecision, await held);
+    }
+
+    [Fact]
+    public async Task Sweep_ForgetsAWaitingSessionWhoseProcessIsGone()
+    {
+        DateTime now = new(2026, 12, 23, 19, 8, 0, DateTimeKind.Utc);
+        var tracker = new ClaudeSessionTracker(() => now, isGone: s => s.Id == "killed");
+        Task<string> held = tracker.HandleHookAsync(Hook("PermissionRequest", session: "killed", tool: "Bash", command: "npm test"));
+        Task<string> open = tracker.HandleHookAsync(Hook("PermissionRequest", session: "alive", tool: "Bash", command: "npm test"));
+
+        // Just heard from: its session file may not be written yet.
+        tracker.Sweep();
+        Assert.Equal(2, tracker.GetSessions().Count);
+
+        now += ClaudeSessionTracker.QuietBeforeGoneCheck + TimeSpan.FromSeconds(1);
+        tracker.Sweep();
+        Assert.Equal("alive", Assert.Single(tracker.GetSessions()).Id);
+        Assert.Equal("alive", Assert.Single(tracker.GetPending()).SessionId);
+        Assert.Equal(ClaudeSessionTracker.NoDecision, await held);
+        Assert.False(open.IsCompleted);
+        tracker.ReleaseAll();
+    }
+
+    [Fact]
+    public void IsGone_NeedsAReadableRegistryWithoutALiveProcess()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "vnotch-sessions-" + Guid.NewGuid().ToString("N"));
+        Assert.False(ClaudeSessionWindow.IsGone("s1", directory));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "1.json"), $"{{\"pid\":{Environment.ProcessId},\"sessionId\":\"s1\"}}");
+            Assert.False(ClaudeSessionWindow.IsGone("s1", directory));
+            Assert.True(ClaudeSessionWindow.IsGone("s2", directory));
+
+            // Half written: it could be the session asked for.
+            File.WriteAllText(Path.Combine(directory, "2.json"), "{\"pid\":");
+            Assert.False(ClaudeSessionWindow.IsGone("s2", directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]

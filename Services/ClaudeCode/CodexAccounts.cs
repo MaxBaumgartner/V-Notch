@@ -48,6 +48,8 @@ internal static class CodexAccounts
         ? directory : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "orchestra");
     public const string SlotsFile = "codex-accounts.json";
     public const string BudgetFile = "budget.json";
+    /// <summary>More rows than this would be lower than their usage bars and reset buttons.</summary>
+    public const int MaxSlots = 7;
 
     public static IReadOnlyList<CodexSlot>? ReadSlots(string directory) =>
         Read(Path.Combine(directory, SlotsFile), ParseSlots, Array.Empty<CodexSlot>());
@@ -67,7 +69,7 @@ internal static class CodexAccounts
                 name.Any(char.IsControl) || string.IsNullOrEmpty(home) || !Path.IsPathFullyQualified(home) ||
                 slots.Any(slot => string.Equals(slot.Name, name, StringComparison.OrdinalIgnoreCase))) continue;
             slots.Add(new CodexSlot(name, home));
-            if (slots.Count == 5) break;
+            if (slots.Count == MaxSlots) break;
         }
         return slots;
     }
