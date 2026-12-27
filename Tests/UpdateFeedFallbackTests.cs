@@ -188,7 +188,7 @@ public sealed class UpdateFeedFallbackTests
     });
 
     [Fact]
-    public void VerifiedFallbackEnablesTheSettingsDownloadAction() => SharedStaTestRunner.RunAsync(async () =>
+    public void VerifiedFallbackIsNamedInTheSettingsButNeverOfferedForInstallingOverThisFork() => SharedStaTestRunner.RunAsync(async () =>
     {
         using var fixture = new Fixture("99.1.0");
         fixture.Sign("99.1.0", UpdateService.SetupName);
@@ -197,7 +197,7 @@ public sealed class UpdateFeedFallbackTests
         using var presenter = new SettingsUpdatePresenter(service, refs, () => true);
         await presenter.CheckForUpdatesAsync(forceRefresh: true);
         Assert.Equal(Loc.Get("settings.updateAvailable", "99.1.0"), refs.Status.Text);
-        Assert.Equal(Visibility.Visible, refs.Download.Visibility);
+        Assert.Equal(Visibility.Collapsed, refs.Download.Visibility);
         Assert.True(refs.Check.IsEnabled);
     });
 

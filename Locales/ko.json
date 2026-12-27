@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "다시 탭하세요",
   "upstream.newCommit": "새 커밋 1개",
   "upstream.newCommits": "새 커밋 {0}개",
+  "upstream.view": "GitHub에서 보기",
   "control.laptop.maxFan": "팬 최대",
   "control.laptop.keyboard": "키보드 조명",
   "control.laptop.noHelper": "OMEN 도우미가 실행되고 있지 않습니다",

@@ -139,7 +139,8 @@ public partial class SettingsWindow : Window
         _lastAppliedFps = settings.AnimationFps;
         _updatePresenter = new SettingsUpdatePresenter(updateService ?? new UpdateService(),
             new SettingsUpdateViewRefs(this, UpdateStatusText, CheckUpdateButton, DownloadUpdateButton),
-            ownsService: updateService == null, includePrereleases: () => _settings.IncludePrereleaseUpdates);
+            canUseNetwork: null, ownsService: updateService == null, includePrereleases: () => _settings.IncludePrereleaseUpdates,
+            UpstreamWatch.FromAssembly(typeof(SettingsWindow).Assembly) is { } source ? new UpstreamWatch(source) : null);
         _updatePresenter.UpdateDetected += (s, update) => UpdateDetected?.Invoke(this, update);
 
         InitializeNavigation();
@@ -442,7 +443,7 @@ public partial class SettingsWindow : Window
 
         // Button tooltips
         TooltipHelper.SetLocalizedTooltip(CheckUpdateButton, "tooltip.checkUpdates");
-        TooltipHelper.SetLocalizedTooltip(DownloadUpdateButton, "tooltip.downloadUpdate");
+        TooltipHelper.SetLocalizedTooltip(DownloadUpdateButton, _updatePresenter.ActionTooltipKey);
         TooltipHelper.SetLocalizedTooltip(ViewChangelogButton, "tooltip.viewChangelog");
         TooltipHelper.SetLocalizedTooltip(ChangelogBackButton, "setup.btn.back");
         TooltipHelper.SetLocalizedTooltip(ReportBugButton, "tooltip.reportBug");
@@ -705,7 +706,7 @@ public partial class SettingsWindow : Window
         IdleAutoHideDelayKeywords.Text = Loc.Get("settings.idleAutoHideDelay.keywords");
 
         CheckUpdateButton.Content = Loc.Get("settings.checkUpdate");
-        DownloadUpdateButton.Content = Loc.Get("settings.downloadInstall");
+        DownloadUpdateButton.Content = Loc.Get(_updatePresenter.ActionKey);
         _updatePresenter.RefreshCheckStatus(_settings.EnableLocalOnlyMode);
         CurrentVersionText.Text = Loc.Get("settings.currentVersion", GetAppVersion());
         ViewChangelogButton.Content = Loc.Get("settings.btn.changelog");

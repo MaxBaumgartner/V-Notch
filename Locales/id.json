@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "Ketuk lagi",
   "upstream.newCommit": "1 commit baru",
   "upstream.newCommits": "{0} commit baru",
+  "upstream.view": "Lihat di GitHub",
   "control.laptop.maxFan": "Kipas maksimum",
   "control.laptop.keyboard": "Lampu keyboard",
   "control.laptop.noHelper": "Pembantu OMEN tidak berjalan",

@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "انقر مرة أخرى",
   "upstream.newCommit": "إيداع جديد واحد",
   "upstream.newCommits": "{0} إيداعات جديدة",
+  "upstream.view": "عرض على GitHub",
   "control.laptop.maxFan": "المراوح بأقصى سرعة",
   "control.laptop.keyboard": "إضاءة لوحة المفاتيح",
   "control.laptop.noHelper": "مساعد OMEN لا يعمل",

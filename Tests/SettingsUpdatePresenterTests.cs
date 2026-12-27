@@ -111,6 +111,76 @@ public sealed class SettingsUpdatePresenterTests
         public Task<bool> DownloadAndInstallUpdateAsync(UpdateInfo updateInfo, IProgress<double>? progress = null, CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 
+    [Theory]
+    [InlineData(2, "upstream.newCommits", true)]
+    [InlineData(1, "upstream.newCommit", true)]
+    [InlineData(0, "settings.upToDate", false)]
+    public void ABuildThatFollowsARepositoryShowsItsCommitsAndOnlyOpensTheirPage(int count, string key, bool offersPage) => SharedStaTestRunner.RunAsync(async () =>
+    {
+        const string page = "https://github.com/someone/repo/compare/a...master";
+        var service = new PendingUpdateService();
+        var refs = new SettingsUpdateViewRefs(new Window(), new TextBlock(), new Button(), new Button());
+        var opened = new List<string>();
+        using var presenter = new SettingsUpdatePresenter(service, refs, () => true, false, null, Upstream(count, page),
+            url => { opened.Add(url); return true; });
+        Assert.Equal("upstream.view", presenter.ActionKey);
+        await presenter.CheckForUpdatesAsync(forceRefresh: true);
+        string text = Loc.Get(key, count);
+        Assert.Equal(offersPage ? $"Friend · {text}" : text, refs.Status.Text);
+        Assert.Equal(offersPage ? Visibility.Visible : Visibility.Collapsed, refs.Download.Visibility);
+        await presenter.DownloadUpdateAsync();
+        Assert.Equal(offersPage ? [page] : [], opened);
+        Assert.Equal(0, service.CheckCount);
+        Assert.True(refs.Check.IsEnabled);
+    });
+
+    [Fact]
+    public void LocalOnlyModeNeitherAsksForNorOpensUpstreamCommits() => SharedStaTestRunner.RunAsync(async () =>
+    {
+        bool allowed = true;
+        var refs = new SettingsUpdateViewRefs(new Window(), new TextBlock(), new Button(), new Button());
+        var opened = new List<string>();
+        using var presenter = new SettingsUpdatePresenter(new PendingUpdateService(), refs, () => allowed, false, null,
+            Upstream(3, "https://github.com/someone/repo/compare/a...master"), url => { opened.Add(url); return true; });
+        await presenter.CheckForUpdatesAsync();
+        allowed = false;
+        await presenter.DownloadUpdateAsync();
+        await presenter.CheckForUpdatesAsync();
+        Assert.Empty(opened);
+        Assert.Equal(Loc.Get("update.localOnly"), refs.Status.Text);
+    });
+
+    [Fact]
+    public void TheOfficialReleaseIsNeverInstalledOverThisFork() => SharedStaTestRunner.RunAsync(async () =>
+    {
+        using var service = new UpdateService(new System.Net.Http.HttpClient(new NoNetwork()), new UpdateSecurityPolicy());
+        var refs = new SettingsUpdateViewRefs(new Window(), new TextBlock(), new Button(), new Button());
+        using var presenter = new SettingsUpdatePresenter(service, refs, () => true);
+        typeof(SettingsUpdatePresenter).GetField("_availableUpdate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(presenter, new UpdateInfo { Version = "99.0.0", IsNewerVersion = true });
+        await presenter.DownloadUpdateAsync();
+        Assert.Equal("", refs.Status.Text);
+        Assert.Empty(Application.Current?.Windows.OfType<UpdateDownloadWindow>() ?? []);
+    });
+
+    private static UpstreamWatch Upstream(int count, string page) =>
+        new(UpstreamWatch.Create("someone/repo", "master", "0123456789abcdef0123456789abcdef01234567", "Friend")!, new CompareAnswer(count, page));
+
+    private sealed class CompareAnswer(int count, string page) : System.Net.Http.HttpMessageHandler
+    {
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new System.Net.Http.StringContent($$"""{"status":"{{(count > 0 ? "diverged" : "identical")}}","ahead_by":{{count}},"html_url":"{{page}}","commits":[{"sha":"c1"}]}""")
+            });
+    }
+
+    private sealed class NoNetwork : System.Net.Http.HttpMessageHandler
+    {
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("No request expected.");
+    }
+
     [Fact]
     public void ClosingUpdateProgressKeepsSettingsVisibleAndAllowsRetry() => SharedStaTestRunner.RunAsync(async () =>
     {

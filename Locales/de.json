@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "Nochmal tippen",
   "upstream.newCommit": "1 neuer Commit",
   "upstream.newCommits": "{0} neue Commits",
+  "upstream.view": "Auf GitHub ansehen",
   "control.laptop.maxFan": "Lüfter auf Max",
   "control.laptop.keyboard": "Tastaturlicht",
   "control.laptop.noHelper": "OMEN-Helfer läuft nicht",

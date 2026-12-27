@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "Touchez à nouveau",
   "upstream.newCommit": "1 nouveau commit",
   "upstream.newCommits": "{0} nouveaux commits",
+  "upstream.view": "Voir sur GitHub",
   "control.laptop.maxFan": "Ventilateurs au maximum",
   "control.laptop.keyboard": "Éclairage du clavier",
   "control.laptop.noHelper": "L'assistant OMEN ne fonctionne pas",

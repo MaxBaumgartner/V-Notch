@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "फिर से टैप करें",
   "upstream.newCommit": "1 नया कमिट",
   "upstream.newCommits": "{0} नए कमिट",
+  "upstream.view": "GitHub पर देखें",
   "control.laptop.maxFan": "पंखे अधिकतम",
   "control.laptop.keyboard": "कीबोर्ड लाइट",
   "control.laptop.noHelper": "OMEN सहायक नहीं चल रहा है",

@@ -108,6 +108,10 @@ public sealed partial class MediaDetectionService : IMediaDetectionService, IAsy
         return status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
     }
 
+    /// <summary>Windows has no playback info (null) for a session that is just starting, changing or closing.</summary>
+    internal static bool IsPlaying(GlobalSystemMediaTransportControlsSessionPlaybackInfo? playback) =>
+        playback != null && IsSessionPlayingStatus(playback.PlaybackStatus);
+
     private bool IsSessionStillPresent(GlobalSystemMediaTransportControlsSession session)
     {
         try

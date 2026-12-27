@@ -194,7 +194,7 @@ public sealed partial class MediaDetectionService : IMediaDetectionService, IAsy
                 string otherId = sessions[i].SourceAppUserModelId ?? "";
                 if ((otherId.Contains(SpotifyPlatformName, StringComparison.OrdinalIgnoreCase) ||
                      otherId.Contains("Music", StringComparison.OrdinalIgnoreCase)) &&
-                    IsSessionPlayingStatus(sessions[i].GetPlaybackInfo().PlaybackStatus))
+                    IsPlaying(sessions[i].GetPlaybackInfo()))
                 {
                     return true;
                 }
@@ -230,7 +230,7 @@ public sealed partial class MediaDetectionService : IMediaDetectionService, IAsy
         bool currentStillPlaying = false;
         try
         {
-            currentStillPlaying = IsSessionPlayingStatus(activeDisplay.GetPlaybackInfo().PlaybackStatus);
+            currentStillPlaying = IsPlaying(activeDisplay.GetPlaybackInfo());
         }
         catch (Exception ex)
         {
@@ -328,7 +328,7 @@ public sealed partial class MediaDetectionService : IMediaDetectionService, IAsy
                     var sourceApp = s.SourceAppUserModelId ?? "";
                     if (IsIgnoredSourceApp(sourceApp)) continue;
 
-                    if (!IsSessionPlayingStatus(s.GetPlaybackInfo().PlaybackStatus))
+                    if (!IsPlaying(s.GetPlaybackInfo()))
                         continue;
 
                     hasAnyActiveSession = true;
@@ -363,10 +363,11 @@ public sealed partial class MediaDetectionService : IMediaDetectionService, IAsy
                     if (IsIgnoredSourceApp(sourceApp)) continue;
 
                     string sessionInstanceKey = BuildSessionInstanceKey(s);
-                    var status = s.GetPlaybackInfo().PlaybackStatus;
+                    // No state yet (see IsPlaying): nothing to score, and "stopped" would count its next answer as a new start.
+                    if (s.GetPlaybackInfo() is not { } playback) continue;
                     var nowUtc = DateTime.UtcNow;
 
-                    bool isActive = IsSessionPlayingStatus(status);
+                    bool isActive = IsPlaying(playback);
                     bool isPrevActive = AreSameSession(_activeDisplaySession, s);
                     bool wasPlaying = _sessionState.GetPlayingState(sessionInstanceKey);
 
@@ -501,7 +502,7 @@ public sealed partial class MediaDetectionService : IMediaDetectionService, IAsy
         {
             try
             {
-                if (!IsSessionPlayingStatus(bestSession.GetPlaybackInfo().PlaybackStatus) && fallbackActiveSession != null)
+                if (!IsPlaying(bestSession.GetPlaybackInfo()) && fallbackActiveSession != null)
                 {
                     bestSession = fallbackActiveSession;
                     bestProps = fallbackActiveProps;
@@ -518,7 +519,7 @@ public sealed partial class MediaDetectionService : IMediaDetectionService, IAsy
             bool bestIsPlaying = false;
             try
             {
-                bestIsPlaying = IsSessionPlayingStatus(bestSession.GetPlaybackInfo().PlaybackStatus);
+                bestIsPlaying = IsPlaying(bestSession.GetPlaybackInfo());
             }
             catch (Exception ex)
             {

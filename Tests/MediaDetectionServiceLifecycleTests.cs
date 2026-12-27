@@ -14,6 +14,9 @@ namespace VNotch.Tests;
 public class MediaDetectionServiceLifecycleTests
 {
     [Fact]
+    public void ASessionWithoutPlaybackInfoCountsAsNotPlaying() => Assert.False(MediaDetectionService.IsPlaying(null));
+
+    [Fact]
     public async Task ApplicationShutdownWaitsForWorkerBeyondBestEffortDisposeTimeout()
     {
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

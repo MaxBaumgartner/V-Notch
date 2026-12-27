@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "Tekrar dokunun",
   "upstream.newCommit": "1 yeni commit",
   "upstream.newCommits": "{0} yeni commit",
+  "upstream.view": "GitHub'da görüntüle",
   "control.laptop.maxFan": "Fanlar tam hızda",
   "control.laptop.keyboard": "Klavye ışığı",
   "control.laptop.noHelper": "OMEN yardımcısı çalışmıyor",

@@ -92,7 +92,8 @@ public partial class MainWindow
     {
         int generation = System.Threading.Interlocked.Increment(ref _updateCheckGeneration);
 
-        if (_updateService == null || _isUpdateInstalling || !_settings.AutoCheckUpdates || _settings.EnableLocalOnlyMode)
+        // SetAvailableUpdate ignores what the real service finds, so it is not asked either.
+        if (_updateService is null or UpdateService || _isUpdateInstalling || !_settings.AutoCheckUpdates || _settings.EnableLocalOnlyMode)
             return;
 
         try

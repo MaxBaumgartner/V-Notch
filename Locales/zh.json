@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "再点一次",
   "upstream.newCommit": "1 个新提交",
   "upstream.newCommits": "{0} 个新提交",
+  "upstream.view": "在 GitHub 上查看",
   "control.laptop.maxFan": "风扇全速",
   "control.laptop.keyboard": "键盘灯",
   "control.laptop.noHelper": "OMEN 助手未运行",

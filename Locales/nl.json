@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "Tik nogmaals",
   "upstream.newCommit": "1 nieuwe commit",
   "upstream.newCommits": "{0} nieuwe commits",
+  "upstream.view": "Bekijken op GitHub",
   "control.laptop.maxFan": "Ventilatoren op max",
   "control.laptop.keyboard": "Toetsenbordverlichting",
   "control.laptop.noHelper": "OMEN-helper draait niet",

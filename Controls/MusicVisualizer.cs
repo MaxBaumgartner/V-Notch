@@ -250,7 +250,17 @@ namespace VNotch.Controls
         // every extra frame only redraws the whole notch window again while music plays.
         private const int MaxFrameRate = 60;
 
-        private static int FrameRate => Math.Clamp(VNotch.Services.AnimationConfig.TargetFps, 1, MaxFrameRate);
+        // WPF's own see-through window (DwmTransparentWindow's fallback on hybrid laptops) copies every frame back from
+        // the GPU, so there the little bars draw 30 times a second, which saves about a third of the work. The
+        // play/pause and copied icons keep the full rate while they change shape.
+        private const int LayeredFrameRate = 30;
+
+        internal static int FrameRateFor(int targetFps, bool layered, bool showsIcon) =>
+            Math.Clamp(targetFps, 1, layered && !showsIcon ? LayeredFrameRate : MaxFrameRate);
+
+        private int FrameRate => FrameRateFor(VNotch.Services.AnimationConfig.TargetFps,
+            VNotch.Services.DwmTransparentWindow.ActiveLayered == true,
+            _copiedFeedback || _iconMix > 0 || _stopwatch.Elapsed.TotalSeconds < _feedbackUntil);
 
         private void OnRendering(object? sender, EventArgs e)
         {

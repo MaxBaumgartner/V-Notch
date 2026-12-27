@@ -52,6 +52,15 @@ public sealed class MusicVisualizerRenderingTests
         }
     });
 
+    [Theory]
+    [InlineData(165, false, false, 60)]
+    [InlineData(165, true, false, 30)]
+    [InlineData(165, true, true, 60)]
+    [InlineData(24, true, false, 24)]
+    [InlineData(0, true, false, 1)]
+    public void BarsDrawLessOftenOnlyInTheWindowThatCopiesEveryFrame(int target, bool layered, bool showsIcon, int expected) =>
+        Assert.Equal(expected, MusicVisualizer.FrameRateFor(target, layered, showsIcon));
+
     [Fact]
     public void SubpixelAmplitudeChangesReuseTheDrawingUntilAnEdgeOrOpacityMoves() => SharedStaTestRunner.Run(() =>
     {

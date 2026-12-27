@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "もう一度タップ",
   "upstream.newCommit": "新しいコミット 1 件",
   "upstream.newCommits": "新しいコミット {0} 件",
+  "upstream.view": "GitHub で見る",
   "control.laptop.maxFan": "ファン最大",
   "control.laptop.keyboard": "キーボードライト",
   "control.laptop.noHelper": "OMEN ヘルパーが動作していません",

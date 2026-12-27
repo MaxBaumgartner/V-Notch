@@ -1370,6 +1370,7 @@
   "control.laptop.tapAgain": "Nhấn lần nữa",
   "upstream.newCommit": "1 commit mới",
   "upstream.newCommits": "{0} commit mới",
+  "upstream.view": "Xem trên GitHub",
   "control.laptop.maxFan": "Quạt tối đa",
   "control.laptop.keyboard": "Đèn bàn phím",
   "control.laptop.noHelper": "Trình trợ giúp OMEN không chạy",
